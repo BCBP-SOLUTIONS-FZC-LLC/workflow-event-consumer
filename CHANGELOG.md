@@ -8,6 +8,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-02
+
+A MINOR release that brings the consumer to the platform standard. Nothing an operator or a target sees changes: the forwarded request, the routing and the ack, retry and dead-letter rules are as before. LLD revision 1.18. Release it after the Stream Gateway's `0.2.0`, whose spec it copies.
+
+### Changed (platform libraries and the targets' error format)
+
+- **`platform-gincommon` v1.6.0 → v2.8.0** (module path `.../platform-gincommon/v2`; OpenTelemetry 1.47.0 for GO-2026-6974 and GO-2026-6975) and **`platform-events` v2.2.1 → v2.4.0**, additive; `go get -u` across the module. The registry adds `platform_unclassified_errors_total`, now in `docs/observability/metric-registry.md`.
+- **The targets answer errors with the shared RFC 9457 problem.** The Execution Service, the Definition Service and the Stream Gateway moved to `platform-gincommon`'s problem body (`errorCode`, `traceId`, `validationErrors`). The consumer classifies a forward by status only and never reads the body, so no code changes; the three copies in `api/contracts/` are refreshed from those services' branches and re-pinned in `SOURCES`, and the contract tests hold every forwarded request and declared status to them.
+- **A malformed contract pin fails.** A `SOURCES` line whose commit is not a commit id (for example a commit glued to its route filter) used to drop the filter silently and compare every route; `make contract-check` now fails it. The Stream Gateway line had exactly that fault and is fixed.
+
+### Changed (checks, local stack and layout)
+
+- **`metricslint -deny-deprecated`.** `make metrics-lint` fails on a deprecated metric name in the alerts, the docs or the runbook.
+- **Platform guards.** `make platform-guards` (in `make check`, the pre-commit hook and the quality job) fails when production code imports a database driver or an SNS or SQS client, publishes or builds an envelope, keeps a ledger, builds an SQS consumer or the dead-letter publisher outside its one place, or sets up the events metrics outside `internal/observability`. The lint rules deny the same imports.
+- **Floci replaces LocalStack** in compose and the integration tests (`floci/floci:2.6.0-compat`; `scripts/init-floci.sh` is the ready-hook). The flow tests and their fixture are renamed accordingly.
+- **Gate scripts live in `.github/scripts`**, the IAM services' layout; `scripts/` keeps only `init-floci.sh`, which compose mounts.
+- **A pre-push hook** runs the Trivy scan (`make docker-trivy`); `make install-hooks` installs it with the pre-commit hook. Skip once with `SKIP_TRIVY=1`.
+- **`.claude/`** carries the shared settings, an edit-time guard hook, a gofmt hook, read-only reviewer agents and a key-files map.
+- **Migration (developers).** Stop the old local stack (`docker compose down`) before `docker compose up`: the `localstack` service is now `floci`, on the same host port `4568`. `.env.example` points `AWS_ENDPOINT_URL` at `http://localhost:4568`; copy that line into a local `.env` made earlier. Run `make install-hooks` to get the new hooks.
+
 ## [0.1.0] — 2026-11-26
 
 ### Changed

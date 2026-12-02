@@ -115,8 +115,8 @@ aws sqs start-message-move-task \
    `config/topology.example.yaml`/`config/topology.local.yaml` for the
    checked-in reference/dev copies). No Go code change or rebuild needed —
    redeploy with the updated file.
-3. If it changes cross-service behavior meaningfully, add a LocalStack
-   integration test case (see `test/integration/localstack_flow_test.go`
+3. If it changes cross-service behavior meaningfully, add a Floci
+   integration test case (see `test/integration/floci_flow_test.go`
    for the pattern) and update its `testRoutes` fixture map.
 4. Update the table above.
 5. If the new type routes to `execution` and belongs to one of the 3

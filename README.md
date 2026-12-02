@@ -59,7 +59,7 @@ file, and none are needed: every forwarded request carries `x-user-id: iam-syste
 | `APP_ENV` | Required. One of `local`, `dev`, `test`, `staging`, `prod`; any other value fails startup. Outside `dev` and `local` every target address must be https, or http naming a port (the in-cluster services serve plain HTTP on 8080) |
 | `HEALTH_PORT` | `/healthz`, `/readyz` and `/metrics` listen port (default `8082`) |
 | `TOPOLOGY_CONFIG_PATH` | Path to the topology YAML file (default `config/topology.yaml`) |
-| `AWS_REGION`, `AWS_ENDPOINT_URL` | AWS SDK region (required) and LocalStack override |
+| `AWS_REGION`, `AWS_ENDPOINT_URL` | AWS SDK region (required) and the local emulator override (Floci) |
 | `CONSUMER_CONCURRENCY` | Concurrent handler goroutines per queue (default `10`) |
 | `VISIBILITY_TIMEOUT` | SQS visibility timeout per queue (default `30s`) |
 | `DRAIN_TIMEOUT` | Graceful-shutdown grace period per consumer (default `30s`) |
@@ -77,7 +77,7 @@ context. The topology file must say `version: 1` and hold only known keys; anyth
 else fails start-up.
 
 AWS SDK credentials come from its default provider chain (IRSA / instance
-role in real environments); against LocalStack, set
+role in real environments); against Floci, set
 `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` to any static value — the
 consumer has no static-credentials injection point of its own.
 
@@ -88,12 +88,14 @@ A malformed number or duration fails startup rather than falling back to a defau
 ```sh
 cp .env.example .env
 cp config/topology.example.yaml config/topology.yaml   # fill in real queue URLs / addrs
-make setup    # installs .githooks/pre-commit
+make setup    # installs .githooks/pre-commit and pre-push
 make build
 make dev
 ```
 
-Or run the full stack (LocalStack + two mock downstreams + the app) with:
+The pre-commit hook runs tidy, format, lint, import rules and the platform guards; the pre-push hook runs the Trivy scan (`make docker-trivy`, needs `make tools`; skip once with `SKIP_TRIVY=1`).
+
+Or run the full stack (Floci SNS and SQS `2.6.0-compat` + two mock downstreams + the app) with:
 
 ```sh
 gh auth token > .go_private_token   # or any token with read access to this org's private Go modules
@@ -104,23 +106,24 @@ docker compose up
 
 ```sh
 make test              # unit tests, using test/mocks' mock downstreams
-make test-integration  # requires Docker; real LocalStack SNS and SQS
+make test-integration  # requires Docker; SNS and SQS on the Floci emulator
 make test-ci           # both suites, merged coverage over internal/ and cmd/event-consumer
 make cover-gate        # 97% overall and per package (lower floors in COVER_PKG_FLOORS), on the last test-ci profile
 make alerts-test       # promtool unit tests of deploy/monitoring/app-alerts.yml
 make fuzz              # fuzz the topology loader, the target address check and the message handler (FUZZTIME, default 1m each); their seeds run in make test
-make check             # format, lint (integration tag included), vet, import rules, the observability standard, the design-sync script's test, chart lint, the alert tests and the coverage gate
+make check             # format, lint (integration tag included), vet, import rules, the platform guards, the observability standard, the design-sync and contract-check scripts' tests, chart lint, the alert tests and the coverage gate
 make contract-check    # each copy in api/contracts matches its source (the source repo's same-named branch, else main) or differs only in ways that cannot break the routes this service calls (oasdiff, routes in SOURCES); needs GH_TOKEN, or CONTRACT_SRC_DIR=<checkout> with CONTRACT_SRC_REPO=<owner/repo> for one local source
 ```
 
-`make test` also runs `test/contract`: every event type the topology routes to the Definition Service, the Execution Service or the Stream Gateway is forwarded through the real forwarder and held to that service's OpenAPI copy in `api/contracts/`.
+`make test` also runs `test/contract`: every event type the topology routes to the Definition Service, the Execution Service or the Stream Gateway is forwarded through the real forwarder and held to that service's OpenAPI copy in `api/contracts/`. The consumer reads only a target's status (`400`, `413` and `422` dead-letter; anything else is retried), never its error body, so the targets' shared RFC 9457 error format needs nothing here. A line of `api/contracts/SOURCES` whose commit is not a commit id fails `make contract-check`.
 
 `test/mocks` provides a reusable mock downstream (`mocks.Downstream`) used by the unit and integration tests; `cmd/mock-downstream` is a standalone binary used only by `docker compose up`. `test/obstest` reads metric values from the registry for tests in any package. No test waits on a sleep: each waits on the event it needs. CI also checks that the image exits non-zero when started without configuration.
 
 | Command | What it does |
 | --- | --- |
 | `make lint` / `make arch-lint` / `make vuln` | golangci-lint, import-direction rules, dependency vulnerabilities |
-| `make metrics-lint` / `make metrics-inventory` | Observability standard, regenerate the inventory |
+| `make metrics-lint` / `make metrics-inventory` | Observability standard (`metricslint -deny-deprecated`), regenerate the inventory after every `platform-gincommon` bump |
+| `make platform-guards` | Source scans: no database driver, no SNS or SQS client, nothing published, each SQS consumer and the dead-letter publisher built in one place |
 | `make helm-lint` / `make lint-workflows` | Chart validation, workflow lint |
 | `make design-sync-check` / `make design-sync-check-test` | Fail when a document kept here and in the design repository differs (`DESIGN_DIR=<checkout>`, or `GH_TOKEN` reads `Haroon-BCBP/design`); local only, because CI does not read the personal design repository |
 | `make docker-check` / `make pin-base-images` | Dockerfile lint and scan, digest pins |

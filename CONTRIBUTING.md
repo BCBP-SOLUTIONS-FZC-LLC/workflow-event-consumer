@@ -7,7 +7,7 @@ requirements, and the PR process.
 ## Prerequisites
 
 - Go 1.26.5+ (matches `go.mod`)
-- Docker (required for the LocalStack SNS/SQS integration test via `testcontainers-go`, and for `docker compose up`)
+- Docker (required for the Floci SNS/SQS integration test via `testcontainers-go`, and for `docker compose up`)
 - `golangci-lint` and `govulncheck` are managed as dev tools via `make tools` — no separate install needed
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (private module access)
 
@@ -16,7 +16,7 @@ requirements, and the PR process.
 ```bash
 git clone https://github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer
 cd workflow-events-consumer
-make setup    # copies .env.example -> .env, installs .githooks/pre-commit
+make setup    # copies .env.example -> .env, installs .githooks/pre-commit and pre-push
 cp config/topology.example.yaml config/topology.yaml   # fill in real queue URLs/addrs
 make tools     # install golangci-lint, govulncheck, hadolint, trivy
 make build
@@ -24,13 +24,13 @@ make lint
 make test
 ```
 
-To run the LocalStack integration test (requires Docker):
+To run the Floci integration test (requires Docker):
 
 ```bash
 make test-integration
 ```
 
-Or run the full local stack (LocalStack + two mock downstreams + the app):
+Or run the full local stack (Floci + two mock downstreams + the app):
 
 ```bash
 docker compose up
@@ -54,10 +54,12 @@ internal/
   observability/           ← Collectors built with gincommon constructors, and telemetry initialisation
 config/
   topology.example.yaml    ← Template — copy to topology.yaml and fill in real values
-  topology.local.yaml      ← Real, checked-in topology for docker-compose (LocalStack + mocks)
+  topology.local.yaml      ← Real, checked-in topology for docker-compose (Floci + mocks)
+scripts/init-floci.sh      ← Floci ready-hook compose mounts (the only file in scripts/)
+.github/scripts/           ← CI and gate scripts (contract-check, design-sync, platform guards, metrics)
 test/
-  fixtures/                ← LocalStack SNS/SQS topology fixture (integration-only)
-  integration/             ← LocalStack-backed end-to-end test
+  fixtures/                ← Floci SNS/SQS topology fixture (integration-only)
+  integration/             ← Floci-backed end-to-end test
   mocks/                   ← Reusable mock downstream service (mocks.Downstream)
 docs/
   architecture/mermaid/    ← Diagram sources referenced from ARCHITECTURE.md
@@ -87,7 +89,7 @@ in `internal/forwarder/target.go`.
 
 - Unit tests use `test/mocks.Downstream` to stand in for a downstream
   service — don't hand-roll a new `httptest.Server` closure per test file.
-- The LocalStack integration test (`test/integration/localstack_flow_test.go`)
+- The Floci integration test (`test/integration/floci_flow_test.go`)
   is the only place that exercises a real SQS consumer end-to-end; keep unit
   tests fast and Docker-free.
 - New code should not lower the merged coverage total below the Makefile's
@@ -96,8 +98,9 @@ in `internal/forwarder/target.go`.
 ## PR process
 
 - Keep PRs scoped to one change; unrelated cleanups belong in a separate PR.
-- `make check` must pass locally before opening a PR (installed automatically
-  as a pre-commit hook via `make setup`/`make install-hooks`).
+- `make check` must pass locally before opening a PR. The pre-commit hook
+  (tidy, format, lint, import rules, platform guards) and the pre-push hook
+  (Trivy) are installed by `make setup`/`make install-hooks`.
 - CI runs `validate-quality` (fmt/tidy/vet/lint/vuln) and `validate-test`
   (build/test/coverage) — both must be green to merge.
 - Update [CHANGELOG.md](CHANGELOG.md) under `[Unreleased]` for any
@@ -110,7 +113,8 @@ in `internal/forwarder/target.go`.
 ## Conventions
 
 - Non-test code carries no comments except `//go:` and `//nolint` directives.
-- Logs, metrics and traces go through `platform-gincommon`, and every SQS consume, dead-letter and event envelope through `platform-events`. New collectors are `workflow_events_consumer_*`, built in `internal/observability`; `make metrics-lint` must pass. `make lint` enforces it: `database/sql`, `log`, `log/slog`, `zap`, the OpenTelemetry SDK and exporters and the Prometheus client (outside `internal/observability`) cannot be imported from non-test code, and pools and connections are built only through `pgcommon`.
+- Logs, metrics and traces go through `platform-gincommon`, and every SQS consume, dead-letter and event envelope through `platform-events`. New collectors are `workflow_events_consumer_*`, built in `internal/observability`; `make metrics-lint` must pass. `make lint` and `make platform-guards` enforce it: a database driver, `log`, `log/slog`, `zap`, the OpenTelemetry SDK and exporters, the AWS SNS and SQS clients, the events outbox and inbox, and the Prometheus client (outside `internal/observability`) cannot be used from non-test code, and each SQS consumer and the dead-letter publisher are built in one place. Run `make metrics-inventory` after a `platform-gincommon` bump. A gap in a platform library is reported to Platform, not built here.
+- A target's spec change is copied into `api/contracts/` with its commit in `SOURCES`; `make contract-check` compares each copy with the source's same-named branch.
 - A fix starts with a test of the correct behaviour that fails, then the change.
 - A topology change updates `config/topology.example.yaml`, the chart's `topology` values and `deploy/aws/policy.json` together; a test fails when they differ.
 - Never add a `replace` directive to `go.mod`.
