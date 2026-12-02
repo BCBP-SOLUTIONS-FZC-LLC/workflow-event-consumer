@@ -89,7 +89,21 @@ The health server on `HEALTH_PORT` serves `/healthz`, `/readyz` and `/metrics` b
 
 ## Observability
 
-Logs, metrics and traces go through `platform-gincommon`. The service metrics are `workflow_events_consumer_forward_total`, `..._forward_duration_seconds` and `..._handler_duration_seconds`; the SQS consumer series (`platform_messages_*`, `platform_dlq_*`, `platform_queue_depth`) come from `platform-events`. [docs/observability/](docs/observability/) documents the tiers and the generated inventory, and `make metrics-lint` enforces the standard.
+Logs, metrics and traces go through `platform-gincommon`. The service metrics are `workflow_events_consumer_forward_total`, `..._forward_duration_seconds` and `..._handler_duration_seconds`; the SQS consumer series (`platform_messages_*`, `platform_dlq_*`, `platform_queue_depth`) come from `platform-events`. [docs/observability/](docs/observability/) documents the tiers and the generated inventory, and `make metrics-lint` enforces the standard, failing on a deprecated metric name too.
+
+## Platform libraries
+
+| Concern | Library | Held by |
+| --- | --- | --- |
+| Logs, metrics, traces, HTTP middleware | `platform-gincommon` v2 | depguard, `make metrics-lint` |
+| SQS receive, dead-letter, envelope | `platform-events` v2 (one consumer seam in `internal/consumer/queue.go`, one dead-letter publisher in `cmd/event-consumer/deps.go`) | `make platform-guards`, depguard |
+| Database | none: no state, no inbox | `make platform-guards`, depguard |
+
+The `.claude` guard hook blocks the same imports at edit time; CI and `make platform-guards` are the gate.
+
+## Target contracts
+
+The consumer decides ack, retry or dead-letter from a target's status alone (`400`, `413` and `422` are permanent; anything else is retried) and never reads a response body, so the targets' shared RFC 9457 error format changes nothing here. `api/contracts/` holds a copy of each target's internal spec (Execution, Definition, Stream Gateway), pinned in `SOURCES` with the commit it was taken at; `make contract-check` compares each copy with the source's same-named branch, and `test/contract` holds every forwarded request and declared status to it.
 
 ## Routing: why per-event-type, not broadcast
 

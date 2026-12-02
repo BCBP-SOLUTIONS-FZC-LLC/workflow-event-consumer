@@ -25,9 +25,9 @@ import (
 )
 
 // events.NewSQSConsumer resolves credentials via the AWS SDK's default chain
-// — it has no static-credentials injection point of its own — so LocalStack
+// — it has no static-credentials injection point of its own — so Floci
 // runs need these set for the SDK to sign requests at all.
-func setLocalStackCredentials(t *testing.T) {
+func setFlociCredentials(t *testing.T) {
 	t.Setenv("AWS_ACCESS_KEY_ID", "test")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
 	t.Setenv("AWS_REGION", "us-east-1")
@@ -40,7 +40,7 @@ func exampleRoutes(t *testing.T) map[string][]string {
 	return topo.Routes
 }
 
-func buildConsumer(t *testing.T, ls *fixtures.LocalStackSNSSQS, queueName, queueURL string, fwd *forwarder.Forwarder, visibilityTimeout time.Duration) events.Consumer {
+func buildConsumer(t *testing.T, ls *fixtures.FlociSNSSQS, queueName, queueURL string, fwd *forwarder.Forwarder, visibilityTimeout time.Duration) events.Consumer {
 	t.Helper()
 	router := consumer.NewRouter(exampleRoutes(t), fwd.Names())
 	deadLetters, err := events.NewSQSDLQPublisher(events.DLQConfig{Region: "us-east-1", EndpointURL: ls.EndpointURL, ConsumerName: "test"})
@@ -77,11 +77,11 @@ func startConsumer(t *testing.T, c events.Consumer) {
 	})
 }
 
-func TestLocalStackFlow_RoutesToOnlyExecution(t *testing.T) {
+func TestFlociFlow_RoutesToOnlyExecution(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -118,11 +118,11 @@ func TestLocalStackFlow_RoutesToOnlyExecution(t *testing.T) {
 	assert.GreaterOrEqual(t, obstest.Sum(t, "workflow_events_consumer_forward_total", map[string]string{"target": "execution", "result": "ok"}), 1.0)
 }
 
-func TestLocalStackFlow_RoutesToOnlyDefinition(t *testing.T) {
+func TestFlociFlow_RoutesToOnlyDefinition(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -155,11 +155,11 @@ func TestLocalStackFlow_RoutesToOnlyDefinition(t *testing.T) {
 	assert.Equal(t, "iam-system", def.LastHeaders().Get("x-tenant-roles"))
 }
 
-func TestLocalStackFlow_UnknownTypeBroadcastsToEveryTargetThatAcceptsIt(t *testing.T) {
+func TestFlociFlow_UnknownTypeBroadcastsToEveryTargetThatAcceptsIt(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -185,11 +185,11 @@ func TestLocalStackFlow_UnknownTypeBroadcastsToEveryTargetThatAcceptsIt(t *testi
 	assert.Equal(t, 0, exec.Count(), "execution has no route for an uncategorised type")
 }
 
-func TestLocalStackFlow_OneTargetFailsBlocksAck(t *testing.T) {
+func TestFlociFlow_OneTargetFailsBlocksAck(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -223,11 +223,11 @@ func TestLocalStackFlow_OneTargetFailsBlocksAck(t *testing.T) {
 	}, 15*time.Second, 200*time.Millisecond, "message should clear once execution succeeds")
 }
 
-func TestLocalStackFlow_PermanentFailureReachesTheDLQAfterOneDelivery(t *testing.T) {
+func TestFlociFlow_PermanentFailureReachesTheDLQAfterOneDelivery(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -254,11 +254,11 @@ func TestLocalStackFlow_PermanentFailureReachesTheDLQAfterOneDelivery(t *testing
 	assert.Equal(t, 0, len(ls.DrainQueue(ctx, t, userQueue.QueueURL)), "the source message is deleted")
 }
 
-func TestLocalStackFlow_TransientFailureIsNotDeadLettered(t *testing.T) {
+func TestFlociFlow_TransientFailureIsNotDeadLettered(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -278,11 +278,11 @@ func TestLocalStackFlow_TransientFailureIsNotDeadLettered(t *testing.T) {
 	assert.Empty(t, ls.DrainQueue(ctx, t, userQueue.DLQURL), "a transient failure stays on the source queue")
 }
 
-func TestLocalStackFlow_SchemaEncodedEventIsForwardedUnchanged(t *testing.T) {
+func TestFlociFlow_SchemaEncodedEventIsForwardedUnchanged(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	exec := mocks.NewDownstream()
 	defer exec.Close()
@@ -324,11 +324,11 @@ func (l *capturingLogger) text() string {
 	return strings.Join(l.lines, "\n")
 }
 
-func TestLocalStackFlow_MalformedBodyIsDeadLetteredAndNeverLogged(t *testing.T) {
+func TestFlociFlow_MalformedBodyIsDeadLetteredAndNeverLogged(t *testing.T) {
 	obstest.Setup()
-	setLocalStackCredentials(t)
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 
 	deadLetters, err := events.NewSQSDLQPublisher(events.DLQConfig{Region: "us-east-1", EndpointURL: ls.EndpointURL, ConsumerName: "test"})
 	require.NoError(t, err)
@@ -354,10 +354,10 @@ func TestLocalStackFlow_MalformedBodyIsDeadLetteredAndNeverLogged(t *testing.T) 
 	assert.NotContains(t, logs.text(), "tenant-secret-4711", "message bodies carry tenant data and stay out of the logs")
 }
 
-func TestLocalStackFlow_TheSubscriptionFilterNamesTheQueuesEventsAndLetsThemThrough(t *testing.T) {
-	setLocalStackCredentials(t)
+func TestFlociFlow_TheSubscriptionFilterNamesTheQueuesEventsAndLetsThemThrough(t *testing.T) {
+	setFlociCredentials(t)
 	ctx := context.Background()
-	ls := fixtures.NewLocalStackSNSSQS(ctx, t)
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
 	queue := ls.Queues["iam-membership-events"]
 
 	policy := ls.FilterPolicy(ctx, t, "iam-membership-events")

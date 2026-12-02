@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Smoke test of the built image: the docker-compose stack (LocalStack SNS/SQS,
+# Smoke test of the built image: the docker-compose stack (Floci SNS/SQS,
 # two mock targets, the consumer) starts, the consumer becomes ready after
 # receiving from every queue, and an event published to SNS reaches the
 # target its route names and not the other one.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 : "${GO_PRIVATE_TOKEN:?GO_PRIVATE_TOKEN is required to build the images}"
 token_file=$(mktemp "$PWD/.smoke-go-private-token.XXXXXX")
@@ -38,7 +38,7 @@ echo "smoke: the consumer is ready"
 id=$(uuidgen | tr '[:upper:]' '[:lower:]')
 body=$(printf '{"id":"%s","type":"DepartmentMembershipRevoked","source":"iam","time":"%s","tenant_id":"%s","data":{"user_id":"%s","department_id":"%s","role":"reviewer"}}' \
   "$id" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(uuidgen)" "$(uuidgen)" "$(uuidgen)")
-docker compose exec -T localstack awslocal sns publish --region us-east-1 \
+docker compose exec -T floci aws sns publish --region us-east-1 \
   --topic-arn arn:aws:sns:us-east-1:000000000000:iam-membership-events \
   --message "$body" \
   --message-attributes '{"EventType":{"DataType":"String","StringValue":"DepartmentMembershipRevoked"}}' >/dev/null

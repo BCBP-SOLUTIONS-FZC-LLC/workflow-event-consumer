@@ -14,7 +14,7 @@ ACTIONLINT_VERSION  := v1.7.12
 GOARCHLINT_VERSION  := v1.15.0
 OASDIFF_VERSION     := v1.32.1
 
-TESTCONTAINERS_LOCALSTACK_IMAGE := localstack/localstack:3
+TESTCONTAINERS_FLOCI_IMAGE := floci/floci:2.6.0-compat
 
 TOOLS_DIR    := .tools
 BIN_DIR      := bin
@@ -46,7 +46,7 @@ COVER_PKGS      := ./internal/...,./cmd/event-consumer
 
 .PHONY: contract-check contract-check-test metrics-lint metrics-inventory helm-lint helm-test lint-workflows pin-base-images all tools tools-integration setup install-hooks build test test-integration test-ci \
         merge-coverage cover cover-func cover-html cover-check cover-gate cover-gate-pkg alerts-test fuzz \
-        tidy fmt-check fix check lint lint-fix arch-lint vuln \
+        tidy fmt-check fix check lint lint-fix arch-lint platform-guards vuln \
         docker-build docker-build-mock-downstream docker-lint docker-trivy docker-check \
         clean help
 
@@ -57,12 +57,13 @@ setup:
 	@[ -f .env ] || cp .env.example .env
 	@$(MAKE) install-hooks
 
-## install-hooks: Install .githooks/pre-commit into .git/hooks
+## install-hooks: Install .githooks/pre-commit and pre-push into .git/hooks
 install-hooks:
 	@mkdir -p .git/hooks
-	@cp .githooks/pre-commit .git/hooks/pre-commit
-	@chmod +x .git/hooks/pre-commit
-	@echo "✓ installed git hooks"
+	@for hook in pre-commit pre-push; do \
+		cp .githooks/$$hook .git/hooks/$$hook && chmod +x .git/hooks/$$hook; \
+	done
+	@echo "✓ Installed git hooks (pre-commit, pre-push)"
 
 ## tools: Install dev tooling into .tools/
 tools:
@@ -101,9 +102,9 @@ tools:
 	tar -xzf /tmp/kubeconform.tar.gz -C $(TOOLS_DIR) kubeconform && rm /tmp/kubeconform.tar.gz
 	@echo "✓ tools installed to $(TOOLS_DIR)/"
 
-## tools-integration: Pre-pull the Docker image used by the LocalStack integration test
+## tools-integration: Pre-pull the Docker image used by the Floci integration test
 tools-integration:
-	docker pull $(TESTCONTAINERS_LOCALSTACK_IMAGE)
+	docker pull $(TESTCONTAINERS_FLOCI_IMAGE)
 
 ## build: Compile the event-consumer and mock-downstream binaries to bin/
 build:
@@ -125,7 +126,7 @@ test:
 	    ./internal/... ./cmd/event-consumer/... ./test/contract/... ./test/monitoring/...
 	@go tool cover -func=$(COVERAGE_DIR)/unit.out | awk '/^total:/{print "total:", $$NF}'
 
-## test-integration: Run the LocalStack integration test — requires Docker
+## test-integration: Run the Floci (SNS/SQS) integration test — requires Docker
 test-integration:
 	@mkdir -p $(COVERAGE_DIR)
 	AWS_ACCESS_KEY_ID=test \
@@ -140,7 +141,7 @@ test-integration:
 
 ## merge-coverage: Merge unit + integration profiles into coverage.out
 merge-coverage:
-	@python3 scripts/merge_coverage.py $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/integration.out > $(COVER_PROFILE)
+	@python3 .github/scripts/merge_coverage.py $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/integration.out > $(COVER_PROFILE)
 
 ## test-ci: Run unit + integration suites and merge coverage
 test-ci:
@@ -223,6 +224,7 @@ check:
 	$(GOLANGCI) run --build-tags=integration ./...
 	go vet ./cmd/... ./internal/...
 	@$(MAKE) arch-lint
+	@$(MAKE) platform-guards
 	@$(MAKE) metrics-lint
 	@$(MAKE) design-sync-check-test
 	@$(MAKE) contract-check-test
@@ -239,17 +241,22 @@ lint:
 arch-lint:
 	$(GOARCHLINT) check --project-path .
 
+## platform-guards: Source scans that keep the service off any database and every SQS consume, dead-letter and envelope on platform-events (complements the depguard lint rules)
+platform-guards:
+	@bash .github/scripts/check-database-access.sh
+	@bash .github/scripts/check-events-platform.sh
+
 ## lint-fix: Run golangci-lint with auto-fix
 lint-fix:
 	$(GOLANGCI) run --build-tags=integration --fix ./...
 
 ## contract-check: Fail if a copied contract in api/contracts differs from its source; the source ref is the same-named branch of the source repo if it exists, else main (CONTRACT_SRC_REF overrides, CONTRACT_SRC_DIR=<checkout> CONTRACT_SRC_REPO=<owner/repo> reads one source locally)
 contract-check:
-	@OASDIFF=$(OASDIFF) scripts/contract-check.sh
+	@OASDIFF=$(OASDIFF) .github/scripts/contract-check.sh
 
 ## contract-check-test: Test the contract-check script against throwaway repositories
 contract-check-test:
-	@OASDIFF=$(OASDIFF) scripts/contract-check_test.sh
+	@OASDIFF=$(OASDIFF) .github/scripts/contract-check_test.sh
 
 ## metrics-lint: Observability standard: collector naming, metricslint on a real scrape, alert and doc references, inventory drift
 metrics-lint:
@@ -311,7 +318,7 @@ docker-build-mock-downstream:
 ## docker-lint: Lint the Dockerfile with hadolint
 docker-lint:
 	$(HADOLINT) --config .hadolint.yaml Dockerfile
-	@scripts/dockerfile-credentials-check.sh
+	@.github/scripts/dockerfile-credentials-check.sh
 
 ## docker-trivy: Scan source and dependencies for HIGH/CRITICAL CVEs
 docker-trivy:
@@ -319,7 +326,7 @@ docker-trivy:
 
 ## smoke-test: Build the images, start the docker-compose stack and check one event end to end (requires GO_PRIVATE_TOKEN in env)
 smoke-test:
-	bash scripts/smoke-test.sh
+	bash .github/scripts/smoke-test.sh
 
 ## docker-check: Dockerfile lint + dependency CVE scan (no image build required)
 docker-check: docker-lint docker-trivy
@@ -337,8 +344,8 @@ help:
 
 ## design-sync-check: Fail if a document kept in the design repository too differs (DESIGN_DIR=<checkout> reads it locally, else GH_TOKEN reads Haroon-BCBP/design)
 design-sync-check:
-	@scripts/design-sync-check.sh
+	@.github/scripts/design-sync-check.sh
 
 ## design-sync-check-test: Test the design-sync-check script against throwaway directories
 design-sync-check-test:
-	@scripts/design-sync-check_test.sh
+	@.github/scripts/design-sync-check_test.sh

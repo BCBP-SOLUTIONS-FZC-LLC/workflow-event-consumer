@@ -18,7 +18,7 @@
 # published can have drifted. A repo or ref that cannot be read fails.
 set -euo pipefail
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
 dir="$root/api/contracts"
 if [[ -n "${CONTRACT_SRC_DIR:-}" ]] && ! git -C "$CONTRACT_SRC_DIR" rev-parse --git-dir >/dev/null 2>&1; then
   echo "✗ CONTRACT_SRC_DIR=$CONTRACT_SRC_DIR is not a git checkout" >&2
@@ -59,6 +59,11 @@ status=0
 while read -r copy repo path commit routes; do
   [[ -z "${copy:-}" || "$copy" == \#* ]] && continue
   [[ -n "${CONTRACT_SRC_REPO:-}" && "$repo" != "$CONTRACT_SRC_REPO" ]] && continue
+  if ! [[ "${commit:-}" =~ ^[0-9a-f]{7,40}$ ]]; then
+    echo "✗ $copy: '${commit:-}' in SOURCES is not a commit id; each line is <copy> <owner/repo> <path> <commit> [<routes>], separated by spaces" >&2
+    status=1
+    continue
+  fi
   ref="$(resolve_ref "$repo")"
   if [[ -n "${CONTRACT_SRC_DIR:-}" ]]; then
     if ! git -C "$CONTRACT_SRC_DIR" rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then

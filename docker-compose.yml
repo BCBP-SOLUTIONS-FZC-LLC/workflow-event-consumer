@@ -1,19 +1,25 @@
 services:
-  localstack:
-    image: localstack/localstack:3
-    container_name: workflow-events-consumer-localstack
+  floci:
+    # Floci: an open-source (MIT) AWS emulator covering SNS and SQS. scripts/init-floci.sh
+    # creates the three topic -> queue (+DLQ) pairs of config/topology.local.yaml.
+    image: floci/floci:2.6.0-compat
+    container_name: workflow-events-consumer-floci
     ports:
       # Host port offset from 4566 to avoid clashing with other stacks'
-      # LocalStack containers running locally — internal traffic between
-      # compose services always uses the container's own 4566.
+      # emulators running locally — internal traffic between compose
+      # services always uses the container's own 4566.
       - "4568:4566"
     environment:
-      SERVICES: sns,sqs
+      FLOCI_DEFAULT_REGION: us-east-1
+      FLOCI_DEFAULT_ACCOUNT_ID: "000000000000"
+      # Rewrites the host in the queue URLs Floci returns to the compose service name.
+      FLOCI_HOSTNAME: floci
+      FLOCI_INIT_HOOKS_TIMEOUT_SECONDS: "90"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./scripts/init-localstack.sh:/etc/localstack/init/ready.d/init-localstack.sh
+      - ./scripts/init-floci.sh:/etc/floci/init/ready.d/init-floci.sh
     healthcheck:
-      test: ["CMD", "awslocal", "sqs", "list-queues"]
+      # The last queue the init hook creates, so "healthy" means the topology is ready.
+      test: ["CMD", "aws", "--region", "us-east-1", "sqs", "get-queue-url", "--queue-name", "delegation-workflow-q"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -64,7 +70,7 @@ services:
     environment:
       APP_ENV: dev
       AWS_REGION: us-east-1
-      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_ENDPOINT_URL: http://floci:4566
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
       TOPOLOGY_CONFIG_PATH: /config/topology.local.yaml
@@ -73,7 +79,7 @@ services:
     ports:
       - "8082:8082"
     depends_on:
-      localstack:
+      floci:
         condition: service_healthy
       mock-execution:
         condition: service_healthy

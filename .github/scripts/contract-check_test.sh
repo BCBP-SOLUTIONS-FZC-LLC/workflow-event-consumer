@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests scripts/contract-check.sh against throwaway source and service repositories.
+# Tests .github/scripts/contract-check.sh against throwaway source and service repositories.
 set -uo pipefail
 
 script="$(cd "$(dirname "$0")" && pwd)/contract-check.sh"
@@ -11,8 +11,8 @@ git_quiet() { git -c user.email=t@t -c user.name=t -c init.defaultBranch=main "$
 
 fresh() {
   rm -rf "$work/src" "$work/svc"
-  mkdir -p "$work/src" "$work/svc/scripts" "$work/svc/api/contracts"
-  cp "$script" "$work/svc/scripts/contract-check.sh"
+  mkdir -p "$work/src" "$work/svc/.github/scripts" "$work/svc/api/contracts"
+  cp "$script" "$work/svc/.github/scripts/contract-check.sh"
   git_quiet -C "$work/src" init
   printf 'v: main\n' >"$work/src/spec.yaml"
   git_quiet -C "$work/src" add spec.yaml
@@ -27,7 +27,7 @@ fresh() {
 }
 
 run() {
-  out="$(env -u HEAD_REF -u CONTRACT_SRC_REF -u OASDIFF CONTRACT_SRC_DIR="$work/src" "$@" "$work/svc/scripts/contract-check.sh" 2>&1)"
+  out="$(env -u HEAD_REF -u CONTRACT_SRC_REF -u OASDIFF CONTRACT_SRC_DIR="$work/src" "$@" "$work/svc/.github/scripts/contract-check.sh" 2>&1)"
   code=$?
 }
 
@@ -98,6 +98,18 @@ fresh
 printf '# note\n\n' >"$work/svc/api/contracts/SOURCES"
 run env
 expect "comments and blank lines are skipped" 0
+
+fresh
+printf 'copy.yaml acme/src spec.yaml 0123456^/a$\n' >"$work/svc/api/contracts/SOURCES"
+printf 'v: main\n' >"$work/svc/api/contracts/copy.yaml"
+run env
+expect "a commit glued to its route filter fails instead of dropping the filter" 1 "is not a commit id"
+
+fresh
+printf 'copy.yaml acme/src spec.yaml\n' >"$work/svc/api/contracts/SOURCES"
+printf 'v: main\n' >"$work/svc/api/contracts/copy.yaml"
+run env
+expect "a line without the commit fails" 1 "is not a commit id"
 
 # Semantic comparison: with oasdiff, a copy that differs passes unless the
 # source breaks a route this service calls.

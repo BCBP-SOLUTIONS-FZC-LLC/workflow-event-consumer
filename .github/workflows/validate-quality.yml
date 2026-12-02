@@ -85,6 +85,9 @@ jobs:
       - name: Arch-lint
         run: make arch-lint
 
+      - name: Platform-library guards
+        run: make platform-guards
+
       - name: Observability standard lint
         run: make metrics-lint
 
