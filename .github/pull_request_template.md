@@ -16,7 +16,7 @@ Provide a clear description of the changes.
 
 ## Testing
 - [ ] Unit tests added/updated (`make test`)
-- [ ] LocalStack integration test added/updated (`make test-integration`)
+- [ ] Floci integration test added/updated (`make test-integration`)
 - [ ] `make check` passes locally
 - [ ] Manual testing performed (if required)
 
@@ -38,7 +38,7 @@ Provide a clear description of the changes.
       actually consume (checked their own `/api/v1/internal/events` handler/catalogue)
 - [ ] `routing_test.go` updated
 - [ ] `docs/runbook.md`'s routing table updated
-- [ ] LocalStack integration test case added if the change is worth exercising end-to-end
+- [ ] Floci integration test case added if the change is worth exercising end-to-end
 
 ### Configuration
 - [ ] New env vars documented in README's configuration table

@@ -116,7 +116,7 @@ jobs:
           config: .hadolint.yaml
 
       - name: Check that no credential stays in a layer or a registry cache
-        run: scripts/dockerfile-credentials-check.sh
+        run: .github/scripts/dockerfile-credentials-check.sh
 
       - uses: docker/setup-buildx-action@v3
 
@@ -204,7 +204,7 @@ jobs:
       - name: Smoke test the docker-compose stack
         env:
           GO_PRIVATE_TOKEN: ${{ secrets.GO_PRIVATE_TOKEN }}
-        run: bash scripts/smoke-test.sh
+        run: bash .github/scripts/smoke-test.sh
 
   pr-summary:
     name: PR summary
