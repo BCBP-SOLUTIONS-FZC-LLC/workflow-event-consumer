@@ -8,11 +8,11 @@ targets:
 
 queues:
   - name: membership
-    url: http://localstack:4566/000000000000/membership-workflow-q
+    url: http://floci:4566/000000000000/membership-workflow-q
   - name: user
-    url: http://localstack:4566/000000000000/user-wf-q
+    url: http://floci:4566/000000000000/user-wf-q
   - name: delegation
-    url: http://localstack:4566/000000000000/delegation-workflow-q
+    url: http://floci:4566/000000000000/delegation-workflow-q
 
 routes:
   DelegationStarted: [execution]

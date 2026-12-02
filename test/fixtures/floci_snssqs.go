@@ -26,7 +26,7 @@ type TopicQueue struct {
 	DLQURL   string
 }
 
-type LocalStackSNSSQS struct {
+type FlociSNSSQS struct {
 	Container   testcontainers.Container
 	EndpointURL string
 	SNSClient   *sns.Client
@@ -47,18 +47,20 @@ var Topologies = []struct {
 	{Topic: "iam-user-events", Queue: "user-wf-q", DLQ: "user-wf-q-dlq", Events: []string{"UserAvailabilityChanged", "UserDeleted"}},
 }
 
-func NewLocalStackSNSSQS(ctx context.Context, t *testing.T) *LocalStackSNSSQS {
+const FlociImage = "floci/floci:2.6.0-compat"
+
+func NewFlociSNSSQS(ctx context.Context, t *testing.T) *FlociSNSSQS {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("skipping integration test — requires Docker (-short skips)")
 	}
 
 	req := testcontainers.ContainerRequest{
-		Image:        "localstack/localstack:3",
+		Image:        FlociImage,
 		ExposedPorts: []string{"4566/tcp"},
-		Env:          map[string]string{"SERVICES": "sns,sqs"},
-		WaitingFor: wait.ForLog("Ready.").
-			WithOccurrence(1).
+		Env:          map[string]string{"FLOCI_DEFAULT_REGION": "us-east-1"},
+		WaitingFor: wait.ForHTTP("/_floci/health").
+			WithPort("4566/tcp").
 			WithStartupTimeout(90 * time.Second),
 	}
 	container, err := testcontainers.GenericContainer(ctx, testcontainers.GenericContainerRequest{
@@ -66,17 +68,17 @@ func NewLocalStackSNSSQS(ctx context.Context, t *testing.T) *LocalStackSNSSQS {
 		Started:          true,
 	})
 	if err != nil {
-		t.Fatalf("NewLocalStackSNSSQS: start container: %v", err)
+		t.Fatalf("NewFlociSNSSQS: start container: %v", err)
 	}
 	t.Cleanup(func() { _ = container.Terminate(context.Background()) })
 
 	host, err := container.Host(ctx)
 	if err != nil {
-		t.Fatalf("NewLocalStackSNSSQS: host: %v", err)
+		t.Fatalf("NewFlociSNSSQS: host: %v", err)
 	}
 	mappedPort, err := container.MappedPort(ctx, "4566")
 	if err != nil {
-		t.Fatalf("NewLocalStackSNSSQS: port: %v", err)
+		t.Fatalf("NewFlociSNSSQS: port: %v", err)
 	}
 	endpointURL := fmt.Sprintf("http://%s:%s", host, mappedPort.Port())
 
@@ -87,7 +89,7 @@ func NewLocalStackSNSSQS(ctx context.Context, t *testing.T) *LocalStackSNSSQS {
 		),
 	)
 	if err != nil {
-		t.Fatalf("NewLocalStackSNSSQS: aws config: %v", err)
+		t.Fatalf("NewFlociSNSSQS: aws config: %v", err)
 	}
 
 	snsClient := sns.NewFromConfig(awsCfg, func(o *sns.Options) {
@@ -97,7 +99,7 @@ func NewLocalStackSNSSQS(ctx context.Context, t *testing.T) *LocalStackSNSSQS {
 		o.BaseEndpoint = aws.String(endpointURL)
 	})
 
-	ls := &LocalStackSNSSQS{
+	ls := &FlociSNSSQS{
 		Container:   container,
 		EndpointURL: endpointURL,
 		SNSClient:   snsClient,
@@ -108,7 +110,7 @@ func NewLocalStackSNSSQS(ctx context.Context, t *testing.T) *LocalStackSNSSQS {
 	for _, topo := range Topologies {
 		topicOut, err := snsClient.CreateTopic(ctx, &sns.CreateTopicInput{Name: aws.String(topo.Topic)})
 		if err != nil {
-			t.Fatalf("NewLocalStackSNSSQS: CreateTopic %s: %v", topo.Topic, err)
+			t.Fatalf("NewFlociSNSSQS: CreateTopic %s: %v", topo.Topic, err)
 		}
 		queueURL, dlqURL := createQueueWithDLQAndSubscribe(ctx, t, snsClient, sqsClient, aws.ToString(topicOut.TopicArn), topo.Queue, topo.DLQ, topo.Events)
 		ls.Queues[topo.Topic] = TopicQueue{Name: topo.Queue, QueueURL: queueURL, DLQURL: dlqURL}
@@ -176,7 +178,7 @@ func queueARN(ctx context.Context, t *testing.T, sqsClient *sqs.Client, queueURL
 	return attr.Attributes[string(sqstypes.QueueAttributeNameQueueArn)]
 }
 
-func (ls *LocalStackSNSSQS) Publish(ctx context.Context, t *testing.T, topic string, body []byte) {
+func (ls *FlociSNSSQS) Publish(ctx context.Context, t *testing.T, topic string, body []byte) {
 	t.Helper()
 	tq, ok := ls.Queues[topic]
 	if !ok {
@@ -201,7 +203,7 @@ func (ls *LocalStackSNSSQS) Publish(ctx context.Context, t *testing.T, topic str
 	}
 }
 
-func (ls *LocalStackSNSSQS) SendToQueue(ctx context.Context, t *testing.T, topic string, body []byte) {
+func (ls *FlociSNSSQS) SendToQueue(ctx context.Context, t *testing.T, topic string, body []byte) {
 	t.Helper()
 	tq, ok := ls.Queues[topic]
 	if !ok {
@@ -212,7 +214,7 @@ func (ls *LocalStackSNSSQS) SendToQueue(ctx context.Context, t *testing.T, topic
 	}
 }
 
-func (ls *LocalStackSNSSQS) DrainQueue(ctx context.Context, t *testing.T, queueURL string) []string {
+func (ls *FlociSNSSQS) DrainQueue(ctx context.Context, t *testing.T, queueURL string) []string {
 	t.Helper()
 	var bodies []string
 	for {
@@ -240,7 +242,7 @@ func (ls *LocalStackSNSSQS) DrainQueue(ctx context.Context, t *testing.T, queueU
 	return bodies
 }
 
-func (ls *LocalStackSNSSQS) ApproximateReceiveCount(ctx context.Context, t *testing.T, queueURL string) int {
+func (ls *FlociSNSSQS) ApproximateReceiveCount(ctx context.Context, t *testing.T, queueURL string) int {
 	t.Helper()
 	out, err := ls.SQSClient.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
 		QueueUrl:                    aws.String(queueURL),
@@ -259,7 +261,7 @@ func (ls *LocalStackSNSSQS) ApproximateReceiveCount(ctx context.Context, t *test
 	return n
 }
 
-func (ls *LocalStackSNSSQS) FilterPolicy(ctx context.Context, t *testing.T, topic string) string {
+func (ls *FlociSNSSQS) FilterPolicy(ctx context.Context, t *testing.T, topic string) string {
 	t.Helper()
 	topicOut, err := ls.SNSClient.CreateTopic(ctx, &sns.CreateTopicInput{Name: aws.String(topic)})
 	if err != nil {

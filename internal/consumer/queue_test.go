@@ -65,7 +65,7 @@ func TestBuildRefusesAThresholdThatWouldTurnDeadLetterRoutingOff(t *testing.T) {
 }
 
 func TestReceiveThresholdIsBelowTheRedriveCountOfTheLocalQueues(t *testing.T) {
-	raw, err := os.ReadFile("../../scripts/init-localstack.sh")
+	raw, err := os.ReadFile("../../scripts/init-floci.sh")
 	require.NoError(t, err)
 
 	m := regexp.MustCompile(`maxReceiveCount\\?":\\?"(\d+)`).FindStringSubmatch(string(raw))
