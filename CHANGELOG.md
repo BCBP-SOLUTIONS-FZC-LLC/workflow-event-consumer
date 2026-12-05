@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A queue on Notification's topic** (Notification hand-off C-WF-2). `notification-workflow-q` on `notification-events`, filtered to `NotificationCreated` and `NotificationRead`, routes both to the Stream Gateway, which pushes them to the addressed user's browser. `NotificationDeliveryFailed` is not in the filter. The queue, its dead-letter queue and the IAM policy are in the example topology, the chart, `deploy/aws/policy.json` and the local stack's `init-floci.sh`; the AsyncAPI, the runbook and the LLD list the new channel and routes. Provision the queue and its subscription before deploying the new topology, or the consumer cannot start on the queue.
 
+### Changed
+
+- **Documentation only; no behaviour change** (LLD revision 1.19). The LLD records that Notification confirmed its envelope `source` as `notification-svc` and always sends one lower-case UUID `user_id`, and lists the provisioning of `notification-workflow-q` (queue, dead-letter queue, filtered subscription and queue policy limited to the `notification-events` topic ARN) as an open item for Workflow infrastructure, with Notification owning the topic and its access policy.
+
 ## [0.2.0] — 2026-12-02
 
 A MINOR release that brings the consumer to the platform standard. Nothing an operator or a target sees changes: the forwarded request, the routing and the ack, retry and dead-letter rules are as before. LLD revision 1.18. Release it after the Stream Gateway's `0.2.0`, whose spec it copies.
