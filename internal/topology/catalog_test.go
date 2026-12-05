@@ -1,6 +1,7 @@
 package topology
 
 import (
+	"path"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,4 +44,23 @@ func TestExecutionEventCatalogIsRoutedInFull(t *testing.T) {
 		}
 		assert.Equal(t, targets, got, "targets of %s", eventType)
 	}
+}
+
+func TestNotificationEventsAreRoutedToTheGatewayFromTheirOwnQueue(t *testing.T) {
+	example, err := Load("../../config/topology.example.yaml")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"workflow-stream-gateway"}, example.Routes["NotificationCreated"])
+	assert.Equal(t, []string{"workflow-stream-gateway"}, example.Routes["NotificationRead"])
+	_, delivered := example.Routes["NotificationDeliveryFailed"]
+	assert.False(t, delivered, "NotificationDeliveryFailed is not in the queue's filter and has no route")
+
+	var urls []string
+	for _, q := range example.Queues {
+		if q.Name == "notification" {
+			urls = append(urls, q.URL)
+		}
+	}
+	require.Len(t, urls, 1)
+	assert.Equal(t, "notification-workflow-q", path.Base(urls[0]))
 }

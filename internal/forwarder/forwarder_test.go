@@ -223,6 +223,22 @@ func TestForward_MappedType_OnlyExecutionGetsCategoryPath(t *testing.T) {
 	assert.Equal(t, "/api/v1/internal/events", gateway.LastPath())
 }
 
+// Notification events have no category path: the gateway serves its one bare endpoint, body unchanged.
+func TestForward_NotificationEvents_GoToTheGatewaysBareEndpointUnchanged(t *testing.T) {
+	for _, eventType := range []string{"NotificationCreated", "NotificationRead"} {
+		gateway := mocks.NewDownstream()
+		fwd := New(NewTarget("workflow-stream-gateway", gateway.URL(), "", time.Second))
+		body := []byte(`{"type":"` + eventType + `","source":"notification-svc","data":{"user_id":"u"}}`)
+
+		err := fwd.Forward(context.Background(), "notification", []string{"workflow-stream-gateway"}, eventType, body)
+
+		require.NoError(t, err, eventType)
+		assert.Equal(t, "/api/v1/internal/events", gateway.LastPath(), eventType)
+		assert.False(t, Categorised(eventType), eventType)
+		gateway.Close()
+	}
+}
+
 func TestNames(t *testing.T) {
 	fwd := New(NewTarget("a", "http://unused-a", "", time.Second), NewTarget("b", "http://unused-b", "", time.Second))
 	names := fwd.Names()

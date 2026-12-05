@@ -86,6 +86,8 @@ topology:
       url: https://sqs.us-east-1.amazonaws.com/000000000000/delegation-workflow-q
     - name: dashboard
       url: https://sqs.us-east-1.amazonaws.com/000000000000/wf-workflow-dash-q
+    - name: notification
+      url: https://sqs.us-east-1.amazonaws.com/000000000000/notification-workflow-q
   routes:
     DelegationStarted: [execution]
     DelegationEnded: [execution]
@@ -113,6 +115,8 @@ topology:
     WorkflowInstanceFinished: [workflow-stream-gateway]
     WorkflowInstanceStarted: []
     WorkflowInstanceForceRouted: []
+    NotificationCreated: [workflow-stream-gateway]
+    NotificationRead: [workflow-stream-gateway]
     TenderAssigneeOverridden: []
     DepartmentMembershipGranted: []
     DepartmentMembershipLevelChanged: []

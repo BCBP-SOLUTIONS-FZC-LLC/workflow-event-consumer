@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -377,4 +378,88 @@ func TestFlociFlow_TheSubscriptionFilterNamesTheQueuesEventsAndLetsThemThrough(t
 	}, 15*time.Second, 200*time.Millisecond)
 	require.Len(t, bodies, 1)
 	assert.Contains(t, bodies[0], "MembershipRevoked")
+}
+
+func TestFlociFlow_NotificationEventsReachOnlyTheStreamGatewayFromTheirOwnQueue(t *testing.T) {
+	obstest.Setup()
+	setFlociCredentials(t)
+	ctx := context.Background()
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
+
+	exec := mocks.NewDownstream()
+	defer exec.Close()
+	gateway := mocks.NewDownstream()
+	defer gateway.Close()
+	fwd := forwarder.New(
+		forwarder.NewTarget("execution", exec.URL(), "", 5*time.Second),
+		forwarder.NewTarget("workflow-stream-gateway", gateway.URL(), "", 5*time.Second),
+	)
+	queue := ls.Queues["notification-events"]
+	startConsumer(t, buildConsumer(t, ls, "notification", queue.QueueURL, fwd, 5*time.Second))
+
+	for _, eventType := range []string{"NotificationCreated", "NotificationRead"} {
+		env := events.NewEnvelope(eventType, "notification-svc", json.RawMessage(`{"user_id":"00000000-0000-4000-8000-0000000000a1"}`))
+		body, err := json.Marshal(env)
+		require.NoError(t, err)
+		ls.Publish(ctx, t, "notification-events", body)
+	}
+
+	require.Eventually(t, func() bool { return gateway.Count() == 2 }, 15*time.Second, 200*time.Millisecond, "the gateway receives both events")
+	require.Eventually(t, func() bool {
+		return len(ls.DrainQueue(ctx, t, queue.QueueURL)) == 0
+	}, 15*time.Second, 200*time.Millisecond, "both messages are acked once the gateway succeeds")
+
+	var got []string
+	for _, e := range gateway.Received() {
+		got = append(got, e.Type)
+		assert.Equal(t, "notification-svc", e.Source)
+	}
+	assert.ElementsMatch(t, []string{"NotificationCreated", "NotificationRead"}, got)
+	assert.Equal(t, 0, exec.Count(), "execution is not a target of Notification events")
+	assert.Empty(t, ls.DrainQueue(ctx, t, queue.DLQURL))
+}
+
+func TestFlociFlow_NotificationQueueFilterLetsTheTwoEventsThroughAndKeepsDeliveryFailedOut(t *testing.T) {
+	setFlociCredentials(t)
+	ctx := context.Background()
+	ls := fixtures.NewFlociSNSSQS(ctx, t)
+	queue := ls.Queues["notification-events"]
+
+	var filter map[string][]string
+	require.NoError(t, json.Unmarshal([]byte(ls.FilterPolicy(ctx, t, "notification-events")), &filter))
+	assert.ElementsMatch(t, []string{"NotificationCreated", "NotificationRead"}, filter["EventType"])
+
+	for _, eventType := range []string{"NotificationDeliveryFailed", "NotificationCreated"} {
+		body, err := json.Marshal(events.NewEnvelope(eventType, "notification-svc", json.RawMessage(`{}`)))
+		require.NoError(t, err)
+		ls.Publish(ctx, t, "notification-events", body)
+	}
+
+	var bodies []string
+	require.Eventually(t, func() bool {
+		bodies = append(bodies, ls.DrainQueue(ctx, t, queue.QueueURL)...)
+		return len(bodies) >= 1
+	}, 15*time.Second, 200*time.Millisecond)
+	time.Sleep(time.Second)
+	bodies = append(bodies, ls.DrainQueue(ctx, t, queue.QueueURL)...)
+	require.Len(t, bodies, 1, "only the event inside the filter arrives")
+	assert.Contains(t, bodies[0], "NotificationCreated")
+}
+
+func TestFlociFixtureMatchesTheLocalStackScript(t *testing.T) {
+	script, err := os.ReadFile("../../scripts/init-floci.sh")
+	require.NoError(t, err)
+	calls := strings.Split(string(script), "\ncreate_topology ")[1:]
+	for _, topo := range fixtures.Topologies {
+		var call string
+		for _, c := range calls {
+			if strings.HasPrefix(c, topo.Topic+" "+topo.Queue+" "+topo.DLQ) {
+				call = c
+			}
+		}
+		require.NotEmpty(t, call, "init-floci.sh provisions %s", topo.Queue)
+		for _, e := range topo.Events {
+			assert.Contains(t, call, `"`+e+`"`, "init-floci.sh filters %s into %s", e, topo.Queue)
+		}
+	}
 }

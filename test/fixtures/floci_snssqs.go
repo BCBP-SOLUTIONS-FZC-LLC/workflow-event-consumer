@@ -45,6 +45,7 @@ var Topologies = []struct {
 		"TenantStateChanged", "MembershipRevoked", "TenantMembershipsPurged",
 	}},
 	{Topic: "iam-user-events", Queue: "user-wf-q", DLQ: "user-wf-q-dlq", Events: []string{"UserAvailabilityChanged", "UserDeleted"}},
+	{Topic: "notification-events", Queue: "notification-workflow-q", DLQ: "notification-workflow-q-dlq", Events: []string{"NotificationCreated", "NotificationRead"}},
 }
 
 const FlociImage = "floci/floci:2.6.0-compat"
