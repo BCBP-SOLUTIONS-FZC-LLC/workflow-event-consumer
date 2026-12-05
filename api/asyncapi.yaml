@@ -100,6 +100,23 @@ channels:
       WorkflowInstanceFinished: { $ref: '#/components/messages/WorkflowInstanceFinished' }
       WorkflowInstanceStarted: { $ref: '#/components/messages/WorkflowInstanceStarted' }
       WorkflowInstanceForceRouted: { $ref: '#/components/messages/WorkflowInstanceForceRouted' }
+  notification/workflow:
+    address: notification-workflow-q
+    description: >
+      Notification events from the notification-events topic, filtered to NotificationCreated and NotificationRead. The Stream Gateway pushes each to the addressed user's open connections. NotificationDeliveryFailed is not in the filter.
+    bindings:
+      sqs:
+        queue:
+          name: notification-workflow-q
+          fifoQueue: false
+          redrivePolicy:
+            deadLetterQueue:
+              name: notification-workflow-q-dlq
+            maxReceiveCount: 5
+    x-topic: notification-events
+    messages:
+      NotificationCreated: { $ref: '#/components/messages/NotificationCreated' }
+      NotificationRead: { $ref: '#/components/messages/NotificationRead' }
 
 operations:
   receiveIamMembership:
@@ -114,6 +131,9 @@ operations:
   receiveWfWorkflowDash:
     action: receive
     channel: { $ref: '#/channels/wf~1workflow~1dash' }
+  receiveNotificationWorkflow:
+    action: receive
+    channel: { $ref: '#/channels/notification~1workflow' }
 
 components:
   messages:
@@ -274,6 +294,18 @@ components:
       description: An Execution Service lifecycle event for operators, so the dashboard does not render it. Dropped if it arrives.
       x-schema-owner: workflow-execution-service
       x-targets: []
+      payload: { $ref: '#/components/schemas/Envelope' }
+    NotificationCreated:
+      name: NotificationCreated
+      description: A notification created for one user. The Stream Gateway pushes it to that user's connections for the unread badge and toast.
+      x-schema-owner: notification
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    NotificationRead:
+      name: NotificationRead
+      description: A user marked notifications read. The Stream Gateway pushes it so the badge stays in step across the user's tabs and devices.
+      x-schema-owner: notification
+      x-targets: [workflow-stream-gateway]
       payload: { $ref: '#/components/schemas/Envelope' }
     TenderAssigneeOverridden:
       name: TenderAssigneeOverridden

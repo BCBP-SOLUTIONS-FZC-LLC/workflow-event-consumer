@@ -38,6 +38,8 @@ queues:
     url: https://sqs.us-east-1.amazonaws.com/000000000000/delegation-workflow-q
   - name: dashboard
     url: https://sqs.us-east-1.amazonaws.com/000000000000/wf-workflow-dash-q
+  - name: notification
+    url: https://sqs.us-east-1.amazonaws.com/000000000000/notification-workflow-q
 
 # An event type absent from this table falls back to broadcasting to every
 # declared target above — a forward-compatibility safety net, not the
@@ -102,6 +104,12 @@ routes:
   WorkflowInstanceFinished: [workflow-stream-gateway]
   WorkflowInstanceStarted: []
   WorkflowInstanceForceRouted: []
+
+  # Notification's own events, from the notification-events topic: the Stream Gateway
+  # pushes the unread badge and toast to the user's open connections. Notification's
+  # NotificationDeliveryFailed is not in the queue's filter policy.
+  NotificationCreated: [workflow-stream-gateway]
+  NotificationRead: [workflow-stream-gateway]
 
   # Delivered by the membership-workflow-q filter policy, deliberately not consumed.
   # TenderAssigneeOverridden: per IAM's topology its only consumers are Audit

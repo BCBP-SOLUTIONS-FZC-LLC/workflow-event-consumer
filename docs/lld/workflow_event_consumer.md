@@ -73,8 +73,10 @@ The inventory covers the events IAM publishes that a Workflow service acts on an
 flowchart LR
     IAM["IAM topics<br/>membership, user, delegation"] --> Q1[("membership-workflow-q<br/>user-wf-q<br/>delegation-workflow-q")]
     EX["Execution Service<br/>wf-workflow-events"] --> Q2[("wf-workflow-dash-q")]
+    NO["Notification<br/>notification-events"] --> Q3[("notification-workflow-q")]
     Q1 --> C["Workflow Events Consumer"]
     Q2 --> C
+    Q3 --> C
     C -->|HTTP| DEF["Definition Service"]
     C -->|HTTP| EXE["Execution Service"]
     C -->|HTTP| SG["Stream Gateway"]
@@ -97,6 +99,7 @@ Logs, metrics and traces go through `platform-gincommon`. Every queue receive, d
 | `user-wf-q` | `iam-user-events` | Workflow | `UserAvailabilityChanged`, `UserDeleted` (IAM User Profile AsyncAPI) |
 | `delegation-workflow-q` | `iam.delegation.events` | Workflow | `DelegationStarted`, `DelegationEnded` (IAM Delegation LLD rev 2.23: the subscription filter, with raw message delivery) |
 | `wf-workflow-dash-q` | `wf-workflow-events` | Workflow | The sixteen types of §3.2 that the Stream Gateway renders (Stream Gateway LLD §3.2) |
+| `notification-workflow-q` | `notification-events` | Workflow | `NotificationCreated`, `NotificationRead` (Notification HLD §6.2). `NotificationDeliveryFailed` is not delivered. |
 
 Every queue has a dead-letter queue named `<queue>-dlq` and a redrive count of 5. The local stack and the integration tests subscribe each queue with the same filter on the `EventType` message attribute, so locally an event outside a queue's filter does not arrive either.
 
@@ -115,6 +118,8 @@ An event type absent from the topology's routes is sent to every target that acc
 | `DepartmentMembershipLevelChanged` | `iam-membership-events` | `membership-workflow-q` | none (dropped) | A department level change. Eligibility is a live call, so the event is dropped. |
 | `UserDeleted` | `iam-user-events` | `user-wf-q` | execution | A user deletion. Execution vacates the user's active assignments. |
 | `UserAvailabilityChanged` | `iam-user-events` | `user-wf-q` | execution | An out-of-office change. Execution pauses or resumes the user's instances. |
+| `NotificationCreated` | `notification-events` | `notification-workflow-q` | workflow-stream-gateway | A notification created for one user. The Stream Gateway pushes it to that user's connections for the unread badge and toast. |
+| `NotificationRead` | `notification-events` | `notification-workflow-q` | workflow-stream-gateway | A user marked notifications read. The Stream Gateway pushes it so the badge stays in step across the user's tabs and devices. |
 | `DelegationStarted` | `iam.delegation.events` | `delegation-workflow-q` | execution | A delegation start. Execution reroutes the delegator's active assignments to the delegate. |
 | `DelegationEnded` | `iam.delegation.events` | `delegation-workflow-q` | execution | A delegation end. Execution restores the assignments tagged with the delegation. |
 | `WorkflowTaskCreated` | `wf-workflow-events` | `wf-workflow-dash-q` | workflow-stream-gateway, execution | An Execution Service lifecycle event rendered by the Stream Gateway. Execution dispatches connector tasks from it. |

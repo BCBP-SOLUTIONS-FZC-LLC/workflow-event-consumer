@@ -32,6 +32,8 @@ The `routes` map of [`config/topology.example.yaml`](../config/topology.example.
 | `WorkflowInstanceFinished` | workflow-stream-gateway |
 | `WorkflowInstanceStarted` | dropped |
 | `WorkflowInstanceForceRouted` | dropped |
+| `NotificationCreated` | workflow-stream-gateway |
+| `NotificationRead` | workflow-stream-gateway |
 | `TenderAssigneeOverridden` | dropped |
 | `DepartmentMembershipGranted` | dropped |
 | `DepartmentMembershipLevelChanged` | dropped |
