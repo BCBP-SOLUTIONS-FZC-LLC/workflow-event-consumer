@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Documentation only; no behaviour change.** `deploy/aws/README.md` gains the steps to provision `notification-workflow-q`: dead-letter queue, queue, queue policy, filtered raw-delivery subscription, IAM, deployment order, verification and rollback.
 - **Documentation only; no behaviour change** (LLD revision 1.19). The LLD records that Notification confirmed its envelope `source` as `notification-svc` and always sends one lower-case UUID `user_id`, and lists the provisioning of `notification-workflow-q` (queue, dead-letter queue, filtered subscription and queue policy limited to the `notification-events` topic ARN) as an open item for Workflow infrastructure, with Notification owning the topic and its access policy.
 
 ## [0.2.0] — 2026-12-02
