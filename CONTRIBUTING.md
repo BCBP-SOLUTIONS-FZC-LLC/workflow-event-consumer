@@ -6,7 +6,7 @@ requirements, and the PR process.
 
 ## Prerequisites
 
-- Go 1.26.5+ (matches `go.mod`)
+- Go 1.27.5+ (matches `go.mod`)
 - Docker (required for the Floci SNS/SQS integration test via `testcontainers-go`, and for `docker compose up`)
 - `golangci-lint` and `govulncheck` are managed as dev tools via `make tools` — no separate install needed
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (private module access)

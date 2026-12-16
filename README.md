@@ -3,7 +3,7 @@
 The shared SNS → SQS → HTTP bridge of the BCBP Workflow Engine: it consumes a set of SQS queues and forwards each event envelope, unmodified, to the downstream service whose internal events endpoint needs it.
 
 **Repository:** `github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer`  
-**Module:** Go 1.26.10 · private module · a containerised microservice not yet deployed to any live environment
+**Module:** Go 1.27.5 · private module · a containerised microservice not yet deployed to any live environment
 
 ---
 
@@ -153,7 +153,7 @@ Every series carries `domain` (`workflow`), `service` (`workflow-events-consumer
 
 ## CI
 
-Pull requests and pushes run `ci.yml`: a `ci-gate` job skips draft pull requests and those labelled `skip-ci`, then `validate-quality` and `validate-test`, and an image job that lints the Dockerfile, builds the image and scans it with Trivy for fixable HIGH and CRITICAL findings, and a smoke test (`make smoke-test`) that starts the docker-compose stack, waits for the consumer to become ready and checks that an event published to SNS reaches only the target its route names. Pull requests that change only Markdown or `docs/` skip CI. `changelog-check.yml` requires a CHANGELOG entry on pull requests that touch code or configuration.
+Pull requests and pushes run `ci.yml`: a `ci-gate` job skips draft pull requests and those labelled `skip-ci`, then `validate-quality`, `validate-test` and `validate-dependencies` (the OWASP Dependency-Check scan of `go.mod`, failing at CVSS 7; suppressions only in `config/dependency-check-suppressions.xml`), and an image job that lints the Dockerfile, builds the image and scans it with Trivy for fixable HIGH and CRITICAL findings, and a smoke test (`make smoke-test`) that starts the docker-compose stack, waits for the consumer to become ready and checks that an event published to SNS reaches only the target its route names. Pull requests that change only Markdown or `docs/` skip CI. `changelog-check.yml` requires a CHANGELOG entry on pull requests that touch code or configuration.
 
 ## Versioning and releases
 

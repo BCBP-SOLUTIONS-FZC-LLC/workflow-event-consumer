@@ -5,8 +5,8 @@ ifneq ($(wildcard .env),)
   export
 endif
 
-GOLANGCI_VERSION    := v2.12.2
-GOVULNCHECK_VERSION := v1.1.4
+GOLANGCI_VERSION    := v2.16.0
+GOVULNCHECK_VERSION := v1.11.0
 HADOLINT_VERSION    := v2.12.0
 TRIVY_VERSION       := 0.71.2
 KUBECONFORM_VERSION := 0.8.0
@@ -286,7 +286,7 @@ helm-lint:
 
 ## pin-base-images: Resolve current digests for the Dockerfile base images and pin them
 pin-base-images:
-	@for image in golang:1.26-alpine gcr.io/distroless/static-debian12:nonroot alpine:3.20; do \
+	@for image in golang:1.27-alpine gcr.io/distroless/static-debian12:nonroot alpine:3.20; do \
 	  digest=$$(docker buildx imagetools inspect $$image | awk '/^Digest:/{print $$2; exit}'); \
 	  escaped=$$(printf '%s' "$$image" | sed 's/[.]/\\./g'); \
 	  sed -E -i.bak "s|^(FROM $$escaped)(@sha256:[0-9a-f]+)?( AS [A-Za-z0-9_-]+)?$$|\\1@$$digest\\3|" Dockerfile; \

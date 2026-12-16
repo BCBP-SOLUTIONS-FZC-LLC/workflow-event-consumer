@@ -4,7 +4,7 @@ This document describes the internal structure and runtime data flows of
 `workflow-events-consumer`.
 
 `workflow-events-consumer` is a **private Go service**
-(`github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer`, Go 1.26.5+). It
+(`github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer`, Go 1.27.5+). It
 is a stateless bridge: it owns no database, no business logic, and no event
 catalogue interpretation beyond routing. It exists so that
 `execution_service` and `definition_service` never have to run their own SQS

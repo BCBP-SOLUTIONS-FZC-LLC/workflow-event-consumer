@@ -12,8 +12,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **A queue on Notification's topic** (Notification hand-off C-WF-2). `notification-workflow-q` on `notification-events`, filtered to `NotificationCreated` and `NotificationRead`, routes both to the Stream Gateway, which pushes them to the addressed user's browser. `NotificationDeliveryFailed` is not in the filter. The queue, its dead-letter queue and the IAM policy are in the example topology, the chart, `deploy/aws/policy.json` and the local stack's `init-floci.sh`; the AsyncAPI, the runbook and the LLD list the new channel and routes. Provision the queue and its subscription before deploying the new topology, or the consumer cannot start on the queue.
 
+### Security
+
+- **CI runs OWASP Dependency-Check on `go.mod`** (`validate-dependencies.yml`), as the platform libraries do. A finding of CVSS 7 or above fails the pull request, `main` and the release. A suppression lives only in `config/dependency-check-suppressions.xml`, one CVE at a time, with its reason, owner and an expiry of 16 March 2027. It needs the organization secret `NVD_API_KEY`; a pull request without access to it is skipped with a notice.
+
 ### Changed
 
+- **Go 1.27.5** builds and tests the consumer, with golangci-lint v2.16.0 and govulncheck v1.11.0.
+- **`platform-gincommon` v2.8.0 → v2.10.2 and `platform-events` v2.4.0 → v2.5.0.** gincommon v2.10.2 names the JSON field in `validationErrors` whatever the order the types are built in; platform-events v2.5.0 treats SNS access and KMS errors as transient, dead-letters an event whose publish keeps timing out, and settles an outbox row only while its lease is held. The consumer publishes nothing and keeps no outbox, so no forward, retry or dead-letter rule changes.
+- Go 1.27's HTTP client reads up to 256 KiB more of an answer after the consumer's own 64 KiB, so a connection is reused after a larger answer than before. The read stays bounded.
 - **Documentation only; no behaviour change.** `deploy/aws/README.md` gains the steps to provision `notification-workflow-q`: dead-letter queue, queue, queue policy, filtered raw-delivery subscription, IAM, deployment order, verification and rollback.
 - **Documentation only; no behaviour change** (LLD revision 1.19). The LLD records that Notification confirmed its envelope `source` as `notification-svc` and always sends one lower-case UUID `user_id`, and lists the provisioning of `notification-workflow-q` (queue, dead-letter queue, filtered subscription and queue policy limited to the `notification-events` topic ARN) as an open item for Workflow infrastructure, with Notification owning the topic and its access policy.
 
