@@ -47,7 +47,7 @@ COVER_PKGS      := ./internal/...,./cmd/event-consumer
 .PHONY: contract-check contract-check-test metrics-lint metrics-inventory helm-lint helm-test lint-workflows pin-base-images all tools tools-integration setup install-hooks build test test-integration test-ci \
         merge-coverage cover cover-func cover-html cover-check cover-gate cover-gate-pkg alerts-test fuzz \
         tidy fmt-check fix check lint lint-fix arch-lint platform-guards vuln \
-        docker-build docker-build-mock-downstream docker-lint docker-trivy docker-check \
+        docker-build docker-lint docker-trivy docker-check \
         clean help
 
 all: build
@@ -106,12 +106,11 @@ tools:
 tools-integration:
 	docker pull $(TESTCONTAINERS_FLOCI_IMAGE)
 
-## build: Compile the event-consumer and mock-downstream binaries to bin/
+## build: Compile the event-consumer binary to bin/
 build:
 	@mkdir -p $(BIN_DIR)
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/event-consumer ./cmd/event-consumer
-	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/mock-downstream ./cmd/mock-downstream
-	@echo "✓ binaries: $(BIN_DIR)/event-consumer, $(BIN_DIR)/mock-downstream"
+	@echo "✓ binary: $(BIN_DIR)/event-consumer"
 
 ## dev: Run the service locally (requires .env populated with queue URLs and service addrs)
 dev:
@@ -306,14 +305,6 @@ docker-build:
 	  --build-arg BUILD_VERSION=$(IMAGE_TAG) \
 	  --load \
 	  -t workflow-events-consumer:$(IMAGE_TAG) .
-
-## docker-build-mock-downstream: Build the docker-compose-only mock-downstream image
-docker-build-mock-downstream:
-	docker buildx build \
-	  --target mock-downstream \
-	  --secret id=go_private_token,env=GO_PRIVATE_TOKEN \
-	  --load \
-	  -t workflow-events-consumer-mock-downstream:$(IMAGE_TAG) .
 
 ## docker-lint: Lint the Dockerfile with hadolint
 docker-lint:

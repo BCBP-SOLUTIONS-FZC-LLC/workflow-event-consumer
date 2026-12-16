@@ -104,9 +104,6 @@ linters:
         linters:
           - noctx
           - gosec
-      - path: ^cmd/mock-downstream/
-        linters:
-          - gosec
 
 formatters:
   enable:

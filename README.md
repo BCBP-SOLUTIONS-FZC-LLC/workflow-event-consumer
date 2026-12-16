@@ -117,7 +117,7 @@ make contract-check    # each copy in api/contracts matches its source (the sour
 
 `make test` also runs `test/contract`: every event type the topology routes to the Definition Service, the Execution Service or the Stream Gateway is forwarded through the real forwarder and held to that service's OpenAPI copy in `api/contracts/`. The consumer reads only a target's status (`400`, `413` and `422` dead-letter; anything else is retried), never its error body, so the targets' shared RFC 9457 error format needs nothing here. A line of `api/contracts/SOURCES` whose commit is not a commit id fails `make contract-check`.
 
-`test/mocks` provides a reusable mock downstream (`mocks.Downstream`) used by the unit and integration tests; `cmd/mock-downstream` is a standalone binary used only by `docker compose up`. `test/obstest` reads metric values from the registry for tests in any package. No test waits on a sleep: each waits on the event it needs. CI also checks that the image exits non-zero when started without configuration.
+`test/mocks` provides a reusable mock downstream (`mocks.Downstream`) used by the unit and integration tests. `docker compose up` runs the real Definition and Execution services from their published images, which are private: log in to `ghcr.io` with a token that has `read:packages`. `test/obstest` reads metric values from the registry for tests in any package. No test waits on a sleep: each waits on the event it needs. CI also checks that the image exits non-zero when started without configuration.
 
 | Command | What it does |
 | --- | --- |
@@ -153,7 +153,7 @@ Every series carries `domain` (`workflow`), `service` (`workflow-events-consumer
 
 ## CI
 
-Pull requests and pushes run `ci.yml`: draft pull requests and those labelled `skip-ci` skip every job. It runs `validate-quality`, `validate-test` and `validate-dependencies` (the OWASP Dependency-Check scan of `go.mod`, failing at CVSS 7; suppressions only in `config/dependency-check-suppressions.xml`), and an image job that lints the Dockerfile, builds the image and scans it with Trivy for fixable HIGH and CRITICAL findings, and a smoke test (`make smoke-test`) that starts the docker-compose stack, waits for the consumer to become ready and checks that an event published to SNS reaches only the target its route names. `validate-quality` requires a CHANGELOG entry on pull requests that touch code or configuration.
+Pull requests and pushes run `ci.yml`: draft pull requests and those labelled `skip-ci` skip every job. It runs `validate-quality`, `validate-test` and `validate-dependencies` (the OWASP Dependency-Check scan of `go.mod`, failing at CVSS 7; suppressions only in `config/dependency-check-suppressions.xml`), and an image job that lints the Dockerfile, builds the image and scans it with Trivy for fixable HIGH and CRITICAL findings, and a smoke test (`make smoke-test`) that starts the docker-compose stack, waits for the consumer to become ready and checks that the real Definition Service accepts an event published to SNS and the Execution Service, which its route does not name, never receives it. `validate-quality` requires a CHANGELOG entry on pull requests that touch code or configuration.
 
 ## Versioning and releases
 

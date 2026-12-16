@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`docker compose up` and the smoke test run the real Definition and Execution services** from their published images, in place of `cmd/mock-downstream`, which is removed. The images are private, so a local run needs a GHCR login with `read:packages`, and CI needs read access to both packages for this repository.
 - **Go 1.27.5** builds and tests the consumer, with golangci-lint v2.16.0 and govulncheck v1.11.0.
 - **`platform-gincommon` v2.8.0 → v2.10.2 and `platform-events` v2.4.0 → v2.5.0.** gincommon v2.10.2 names the JSON field in `validationErrors` whatever the order the types are built in; platform-events v2.5.0 treats SNS access and KMS errors as transient, dead-letters an event whose publish keeps timing out, and settles an outbox row only while its lease is held. The consumer publishes nothing and keeps no outbox, so no forward, retry or dead-letter rule changes.
 - Go 1.27's HTTP client reads up to 256 KiB more of an answer after the consumer's own 64 KiB, so a connection is reused after a larger answer than before. The read stays bounded.

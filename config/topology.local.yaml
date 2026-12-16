@@ -2,9 +2,9 @@ version: 1
 
 targets:
   - name: execution
-    addr: http://mock-execution:8090
+    addr: http://execution:8080
   - name: definition
-    addr: http://mock-definition:8090
+    addr: http://definition:8080
 
 queues:
   - name: membership

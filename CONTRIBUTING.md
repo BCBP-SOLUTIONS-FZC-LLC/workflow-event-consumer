@@ -40,7 +40,6 @@ docker compose up
 
 ```
 cmd/event-consumer/       ← Composition root — config, telemetry, consumer wiring and supervision, graceful shutdown
-cmd/mock-downstream/       ← Minimal standalone binary used only by docker-compose (not a test double)
 internal/
   config/                 ← Typed env-derived Config (non-topology settings only) + validation
   topology/                ← Loads/validates config/topology.yaml — the queue/target/
@@ -54,7 +53,7 @@ internal/
   observability/           ← Collectors built with gincommon constructors, and telemetry initialisation
 config/
   topology.example.yaml    ← Template — copy to topology.yaml and fill in real values
-  topology.local.yaml      ← Real, checked-in topology for docker-compose (Floci + mocks)
+  topology.local.yaml      ← Real, checked-in topology for docker-compose (Floci and the real targets)
 scripts/init-floci.sh      ← Floci ready-hook compose mounts (the only file in scripts/)
 .github/scripts/           ← CI and gate scripts (contract-check, design-sync, platform guards, metrics)
 test/

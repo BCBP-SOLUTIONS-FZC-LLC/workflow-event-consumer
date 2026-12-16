@@ -29,12 +29,6 @@ RUN go build \
     -buildvcs=false \
     -o /build/bin/event-consumer \
     ./cmd/event-consumer
-RUN go build \
-    -ldflags="-w -s -X main.version=${BUILD_VERSION}" \
-    -trimpath \
-    -buildvcs=false \
-    -o /build/bin/mock-downstream \
-    ./cmd/mock-downstream
 
 # gcr.io/distroless/static-debian12: no shell, no libc, no package manager.
 # Runs as nonroot (uid 65532) by default.
@@ -50,14 +44,3 @@ COPY --from=builder /build/bin/event-consumer /event-consumer
 EXPOSE 8082
 
 ENTRYPOINT ["/event-consumer"]
-
-# mock-downstream is docker-compose-only — never pushed to a real registry.
-# Alpine (not distroless) so docker-compose's wget-based healthcheck works.
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS mock-downstream
-
-COPY --from=builder /build/bin/mock-downstream /mock-downstream
-USER nobody
-
-EXPOSE 8090
-
-ENTRYPOINT ["/mock-downstream"]
