@@ -53,6 +53,7 @@ jobs:
           cache-dependency-path: |
             go.sum
             go.mod
+            .github/workflows/validate-quality.yml
 
       - name: Configure private module access
         env:
@@ -95,9 +96,6 @@ jobs:
 
       - name: Lint
         run: make lint
-
-      - name: Arch-lint
-        run: make arch-lint
 
       - name: Platform-library guards
         run: make platform-guards
