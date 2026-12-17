@@ -59,5 +59,7 @@ create_topology iam-user-events user-wf-q user-wf-q-dlq '"UserAvailabilityChange
 # SNS topic names cannot contain a dot, so the local stack gets the hyphenated spelling of IAM's iam.delegation.events.
 create_topology iam-delegation-events delegation-workflow-q delegation-workflow-q-dlq '"DelegationStarted","DelegationEnded"'
 create_topology notification-events notification-workflow-q notification-workflow-q-dlq '"NotificationCreated","NotificationRead"'
+create_topology tender-events tender-gateway-q tender-gateway-q-dlq \
+  '"TenderDocumentIndexed","TenderDocumentQuarantined","TenderKeyInformationExtracted","TenderKeyInformationReExtracted","TenderSectionSubmitted","TenderSectionReviewed","TenderSectionReturned","TenderSectionSourceRemoved","TenderSubmissionIssued","TenderSubmissionResponseReceived"'
 
 echo "Floci topology ready."

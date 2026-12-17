@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM golang:1.26-alpine@sha256:30b1e546a9c7fa3b747c2bdba3a0c7bdf3a02ebb4c5b8405d2f948d7e8aac4ec AS builder
+FROM golang:1.27-alpine@sha256:5f45016684b61f62471a0fb44e9f5db16a4583df2cd2897c8e601123415c124d AS builder
 
 ARG BUILD_VERSION=dev
 ARG TARGETARCH=amd64
@@ -29,12 +29,6 @@ RUN go build \
     -buildvcs=false \
     -o /build/bin/event-consumer \
     ./cmd/event-consumer
-RUN go build \
-    -ldflags="-w -s -X main.version=${BUILD_VERSION}" \
-    -trimpath \
-    -buildvcs=false \
-    -o /build/bin/mock-downstream \
-    ./cmd/mock-downstream
 
 # gcr.io/distroless/static-debian12: no shell, no libc, no package manager.
 # Runs as nonroot (uid 65532) by default.
@@ -50,14 +44,3 @@ COPY --from=builder /build/bin/event-consumer /event-consumer
 EXPOSE 8082
 
 ENTRYPOINT ["/event-consumer"]
-
-# mock-downstream is docker-compose-only — never pushed to a real registry.
-# Alpine (not distroless) so docker-compose's wget-based healthcheck works.
-FROM alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc AS mock-downstream
-
-COPY --from=builder /build/bin/mock-downstream /mock-downstream
-USER nobody
-
-EXPOSE 8090
-
-ENTRYPOINT ["/mock-downstream"]

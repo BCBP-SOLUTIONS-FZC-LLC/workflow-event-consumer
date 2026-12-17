@@ -64,3 +64,24 @@ func TestNotificationEventsAreRoutedToTheGatewayFromTheirOwnQueue(t *testing.T) 
 	require.Len(t, urls, 1)
 	assert.Equal(t, "notification-workflow-q", path.Base(urls[0]))
 }
+
+func TestTenderEventsAreRoutedToTheGatewayFromTheirOwnQueue(t *testing.T) {
+	example, err := Load("../../config/topology.example.yaml")
+	require.NoError(t, err)
+
+	for _, eventType := range []string{
+		"TenderDocumentIndexed", "TenderDocumentQuarantined", "TenderKeyInformationExtracted", "TenderKeyInformationReExtracted", "TenderSectionSubmitted",
+		"TenderSectionReviewed", "TenderSectionReturned", "TenderSectionSourceRemoved", "TenderSubmissionIssued", "TenderSubmissionResponseReceived",
+	} {
+		assert.Equal(t, []string{"workflow-stream-gateway"}, example.Routes[eventType], eventType)
+	}
+
+	var urls []string
+	for _, q := range example.Queues {
+		if q.Name == "tender" {
+			urls = append(urls, q.URL)
+		}
+	}
+	require.Len(t, urls, 1)
+	assert.Equal(t, "tender-gateway-q", path.Base(urls[0]))
+}

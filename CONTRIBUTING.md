@@ -6,7 +6,7 @@ requirements, and the PR process.
 
 ## Prerequisites
 
-- Go 1.26.5+ (matches `go.mod`)
+- Go 1.27.5+ (matches `go.mod`)
 - Docker (required for the Floci SNS/SQS integration test via `testcontainers-go`, and for `docker compose up`)
 - `golangci-lint` and `govulncheck` are managed as dev tools via `make tools` — no separate install needed
 - `GOPRIVATE=github.com/BCBP-SOLUTIONS-FZC-LLC/*` (private module access)
@@ -40,7 +40,6 @@ docker compose up
 
 ```
 cmd/event-consumer/       ← Composition root — config, telemetry, consumer wiring and supervision, graceful shutdown
-cmd/mock-downstream/       ← Minimal standalone binary used only by docker-compose (not a test double)
 internal/
   config/                 ← Typed env-derived Config (non-topology settings only) + validation
   topology/                ← Loads/validates config/topology.yaml — the queue/target/
@@ -54,7 +53,7 @@ internal/
   observability/           ← Collectors built with gincommon constructors, and telemetry initialisation
 config/
   topology.example.yaml    ← Template — copy to topology.yaml and fill in real values
-  topology.local.yaml      ← Real, checked-in topology for docker-compose (Floci + mocks)
+  topology.local.yaml      ← Real, checked-in topology for docker-compose (Floci and the real targets)
 scripts/init-floci.sh      ← Floci ready-hook compose mounts (the only file in scripts/)
 .github/scripts/           ← CI and gate scripts (contract-check, design-sync, platform guards, metrics)
 test/

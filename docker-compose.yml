@@ -24,41 +24,108 @@ services:
       timeout: 5s
       retries: 20
 
-  mock-execution:
-    build:
-      context: .
-      target: mock-downstream
-      secrets:
-        - go_private_token
-    container_name: workflow-events-consumer-mock-execution
+  # The two target services, from their published images. The images are private: docker login
+  # ghcr.io with a token that has read:packages.
+  postgres:
+    image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     environment:
-      NAME: mock-execution
-      PORT: "8090"
-    ports:
-      - "8090:8090"
+      POSTGRES_PASSWORD: postgres
+    tmpfs:
+      - /var/lib/postgresql
+    volumes:
+      - ./scripts/init-targets.sql:/docker-entrypoint-initdb.d/init-targets.sql:ro
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8090/healthz"]
-      interval: 5s
+      # Over TCP, which the temporary server of the init scripts does not listen on.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 2s
       timeout: 5s
-      retries: 10
+      retries: 30
 
-  mock-definition:
-    build:
-      context: .
-      target: mock-downstream
-      secrets:
-        - go_private_token
-    container_name: workflow-events-consumer-mock-definition
-    environment:
-      NAME: mock-definition
-      PORT: "8090"
-    ports:
-      - "8091:8090"
+  valkey:
+    image: valkey/valkey:9.2-alpine
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8090/healthz"]
-      interval: 5s
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
       timeout: 5s
-      retries: 10
+      retries: 30
+
+  temporal:
+    image: temporalio/temporal:1.10.1
+    command: ["server", "start-dev", "--ip", "0.0.0.0"]
+    healthcheck:
+      test: ["CMD", "temporal", "workflow", "list", "--address", "localhost:7233"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  definition-migrate:
+    image: &definition ghcr.io/bcbp-solutions-fzc-llc/workflow-definition-service:0.4.0@sha256:3d017f629cb5c0f29099ba37a6779177588ea4d83928db48a69fa089ce3471ef
+    platform: linux/amd64
+    command: ["migrate"]
+    environment: &definition-env
+      APP_ENV: dev
+      HTTP_PORT: "8080"
+      DATABASE_URL: postgres://workflow_definition_app:devpassword@postgres:5432/workflow_definition?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://workflow_definition_migrator:devpassword@postgres:5432/workflow_definition?sslmode=disable
+      SYSTEM_DATABASE_URL: postgres://workflow_definition_migrator:devpassword@postgres:5432/workflow_definition?sslmode=disable
+      VALKEY_ADDR: valkey:6379
+      EXECUTION_SERVICE_URL: http://execution:8080
+      # An event needs neither IAM service.
+      ORG_MEMBERSHIP_BASE_URL: http://127.0.0.1:1
+      CATALOG_ADMIN_BASE_URL: http://127.0.0.1:1
+      OTEL_SDK_DISABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  definition:
+    image: *definition
+    platform: linux/amd64
+    container_name: workflow-events-consumer-definition
+    environment: *definition-env
+    ports:
+      - "8091:8080"
+    depends_on:
+      definition-migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  execution-migrate:
+    image: &execution ghcr.io/bcbp-solutions-fzc-llc/workflow-execution-service-server:0.2.0@sha256:cc988a286ddf2a0c842b9d85767ced4a5e7d88a26ab6c6ee8e5b2bdadfd924bd
+    platform: linux/amd64
+    command: ["migrate"]
+    environment: &execution-env
+      APP_ENV: dev
+      HTTP_PORT: "8080"
+      DATABASE_URL: postgres://wfexec:devpassword@postgres:5432/workflow_execution?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://wfexec:devpassword@postgres:5432/workflow_execution?sslmode=disable
+      VALKEY_ADDR: valkey:6379
+      TEMPORAL_HOST_PORT: temporal:7233
+      TEMPORAL_NAMESPACE: default
+      AWS_USE_STUB: "true"
+      DEFINITION_SERVICE_URL: http://definition:8080
+      ELIGIBILITY_BASE_URL: http://127.0.0.1:1
+      TOKEN_SERVICE_BASE_URL: http://127.0.0.1:1
+      OTEL_SDK_DISABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  execution:
+    image: *execution
+    platform: linux/amd64
+    container_name: workflow-events-consumer-execution
+    environment: *execution-env
+    ports:
+      - "8090:8080"
+    depends_on:
+      execution-migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      temporal:
+        condition: service_healthy
 
   app:
     build:
@@ -81,10 +148,10 @@ services:
     depends_on:
       floci:
         condition: service_healthy
-      mock-execution:
-        condition: service_healthy
-      mock-definition:
-        condition: service_healthy
+      execution:
+        condition: service_started
+      definition:
+        condition: service_started
 
 secrets:
   go_private_token:

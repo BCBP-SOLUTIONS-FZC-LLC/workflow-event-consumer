@@ -3,7 +3,6 @@
 Critical implementation files for `workflow-events-consumer`. See [ARCHITECTURE.md](../ARCHITECTURE.md) for the layer model, flows and package map.
 
 - **`cmd/event-consumer/main.go`**, **`deps.go`**, **`supervise.go`**, **`health.go`** — the composition root: configuration, telemetry before any collector, the topology, the dead-letter publisher, one consumer per queue under a supervisor that stops the process when one exits with an error, and the health server with the receive-stall readiness check.
-- **`cmd/mock-downstream/`** — the compose-only stand-in for a target service.
 - **`internal/topology/`** — loads and validates the topology file (`load.go`, `config.go`) and resolves each event type to its targets (`resolve.go`).
 - **`internal/consumer/queue.go`** — the one place an SQS consumer is built, with its retry, visibility and dead-letter options. **`handler.go`** — forwards the original envelope body. **`routing.go`** — event type to targets.
 - **`internal/forwarder/`** — the HTTP forward to each target (`target.go`), the outcome classification by status (`category.go`), fan-out over targets (`forwarder.go`).

@@ -67,7 +67,8 @@ func TestForward_AnAnswerBodyIsDrainedOnlyUpToTheLimit(t *testing.T) {
 	send()
 	assert.Equal(t, int32(1), newConns.Load(), "a small answer is read to the end and the connection is reused")
 
-	size.Store(4 * maxDrainedResponseBytes)
+	const drainedByNetHTTPAfterClose = 256 << 10
+	size.Store(4 * (maxDrainedResponseBytes + drainedByNetHTTPAfterClose))
 	send()
 	send()
 	assert.Equal(t, int32(2), newConns.Load(), "an answer beyond the drain limit is cut off, so its connection is closed and the next call opens a new one")

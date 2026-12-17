@@ -34,6 +34,16 @@ The `routes` map of [`config/topology.example.yaml`](../config/topology.example.
 | `WorkflowInstanceForceRouted` | dropped |
 | `NotificationCreated` | workflow-stream-gateway |
 | `NotificationRead` | workflow-stream-gateway |
+| `TenderDocumentIndexed` | workflow-stream-gateway |
+| `TenderDocumentQuarantined` | workflow-stream-gateway |
+| `TenderKeyInformationExtracted` | workflow-stream-gateway |
+| `TenderKeyInformationReExtracted` | workflow-stream-gateway |
+| `TenderSectionSubmitted` | workflow-stream-gateway |
+| `TenderSectionReviewed` | workflow-stream-gateway |
+| `TenderSectionReturned` | workflow-stream-gateway |
+| `TenderSectionSourceRemoved` | workflow-stream-gateway |
+| `TenderSubmissionIssued` | workflow-stream-gateway |
+| `TenderSubmissionResponseReceived` | workflow-stream-gateway |
 | `TenderAssigneeOverridden` | dropped |
 | `DepartmentMembershipGranted` | dropped |
 | `DepartmentMembershipLevelChanged` | dropped |
