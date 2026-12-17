@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **A queue on the Tender Service's topic** (LLD rev 1.20). `tender-gateway-q` on `tender-events`, filtered to the ten event types a browser shows, routes them to the Stream Gateway, which pushes each to the readers it names. The queue, its dead-letter queue and the IAM policy are in the example topology, the chart, `deploy/aws` and the local stack. Provision the queue and its subscription before deploying the new topology, or the consumer cannot start on the queue.
 - **A queue on Notification's topic** (Notification hand-off C-WF-2). `notification-workflow-q` on `notification-events`, filtered to `NotificationCreated` and `NotificationRead`, routes both to the Stream Gateway, which pushes them to the addressed user's browser. `NotificationDeliveryFailed` is not in the filter. The queue, its dead-letter queue and the IAM policy are in the example topology, the chart, `deploy/aws/policy.json` and the local stack's `init-floci.sh`; the AsyncAPI, the runbook and the LLD list the new channel and routes. Provision the queue and its subscription before deploying the new topology, or the consumer cannot start on the queue.
 
 ### Security

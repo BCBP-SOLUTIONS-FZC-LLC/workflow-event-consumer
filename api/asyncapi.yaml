@@ -117,6 +117,31 @@ channels:
     messages:
       NotificationCreated: { $ref: '#/components/messages/NotificationCreated' }
       NotificationRead: { $ref: '#/components/messages/NotificationRead' }
+  tender/gateway:
+    address: tender-gateway-q
+    description: >
+      Tender Service events from the tender-events topic, filtered to the ten types a browser shows. The Stream Gateway pushes each to the users and departments its recipients list names.
+    bindings:
+      sqs:
+        queue:
+          name: tender-gateway-q
+          fifoQueue: false
+          redrivePolicy:
+            deadLetterQueue:
+              name: tender-gateway-q-dlq
+            maxReceiveCount: 5
+    x-topic: tender-events
+    messages:
+      TenderDocumentIndexed: { $ref: '#/components/messages/TenderDocumentIndexed' }
+      TenderDocumentQuarantined: { $ref: '#/components/messages/TenderDocumentQuarantined' }
+      TenderKeyInformationExtracted: { $ref: '#/components/messages/TenderKeyInformationExtracted' }
+      TenderKeyInformationReExtracted: { $ref: '#/components/messages/TenderKeyInformationReExtracted' }
+      TenderSectionSubmitted: { $ref: '#/components/messages/TenderSectionSubmitted' }
+      TenderSectionReviewed: { $ref: '#/components/messages/TenderSectionReviewed' }
+      TenderSectionReturned: { $ref: '#/components/messages/TenderSectionReturned' }
+      TenderSectionSourceRemoved: { $ref: '#/components/messages/TenderSectionSourceRemoved' }
+      TenderSubmissionIssued: { $ref: '#/components/messages/TenderSubmissionIssued' }
+      TenderSubmissionResponseReceived: { $ref: '#/components/messages/TenderSubmissionResponseReceived' }
 
 operations:
   receiveIamMembership:
@@ -134,6 +159,9 @@ operations:
   receiveNotificationWorkflow:
     action: receive
     channel: { $ref: '#/channels/notification~1workflow' }
+  receiveTenderGateway:
+    action: receive
+    channel: { $ref: '#/channels/tender~1gateway' }
 
 components:
   messages:
@@ -305,6 +333,66 @@ components:
       name: NotificationRead
       description: A user marked notifications read. The Stream Gateway pushes it so the badge stays in step across the user's tabs and devices.
       x-schema-owner: notification
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderDocumentIndexed:
+      name: TenderDocumentIndexed
+      description: A document version became searchable. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderDocumentQuarantined:
+      name: TenderDocumentQuarantined
+      description: Ingestion quarantined a document version. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderKeyInformationExtracted:
+      name: TenderKeyInformationExtracted
+      description: The Tender's first Key Tender Information version was recorded. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderKeyInformationReExtracted:
+      name: TenderKeyInformationReExtracted
+      description: A later Key Tender Information version was recorded. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSectionSubmitted:
+      name: TenderSectionSubmitted
+      description: A Section version was submitted for review. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSectionReviewed:
+      name: TenderSectionReviewed
+      description: A review tier passed a Section version. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSectionReturned:
+      name: TenderSectionReturned
+      description: A review tier sent a Section back. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSectionSourceRemoved:
+      name: TenderSectionSourceRemoved
+      description: A document version that a Section cites was removed. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSubmissionIssued:
+      name: TenderSubmissionIssued
+      description: A Submission was recorded as sent. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
+      x-targets: [workflow-stream-gateway]
+      payload: { $ref: '#/components/schemas/Envelope' }
+    TenderSubmissionResponseReceived:
+      name: TenderSubmissionResponseReceived
+      description: The answer to a Submission was recorded. The Stream Gateway pushes it to the readers it names.
+      x-schema-owner: tender-service
       x-targets: [workflow-stream-gateway]
       payload: { $ref: '#/components/schemas/Envelope' }
     TenderAssigneeOverridden:

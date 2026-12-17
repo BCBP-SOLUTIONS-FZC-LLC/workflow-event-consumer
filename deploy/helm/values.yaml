@@ -88,6 +88,8 @@ topology:
       url: https://sqs.us-east-1.amazonaws.com/000000000000/wf-workflow-dash-q
     - name: notification
       url: https://sqs.us-east-1.amazonaws.com/000000000000/notification-workflow-q
+    - name: tender
+      url: https://sqs.us-east-1.amazonaws.com/000000000000/tender-gateway-q
   routes:
     DelegationStarted: [execution]
     DelegationEnded: [execution]
@@ -117,6 +119,16 @@ topology:
     WorkflowInstanceForceRouted: []
     NotificationCreated: [workflow-stream-gateway]
     NotificationRead: [workflow-stream-gateway]
+    TenderDocumentIndexed: [workflow-stream-gateway]
+    TenderDocumentQuarantined: [workflow-stream-gateway]
+    TenderKeyInformationExtracted: [workflow-stream-gateway]
+    TenderKeyInformationReExtracted: [workflow-stream-gateway]
+    TenderSectionSubmitted: [workflow-stream-gateway]
+    TenderSectionReviewed: [workflow-stream-gateway]
+    TenderSectionReturned: [workflow-stream-gateway]
+    TenderSectionSourceRemoved: [workflow-stream-gateway]
+    TenderSubmissionIssued: [workflow-stream-gateway]
+    TenderSubmissionResponseReceived: [workflow-stream-gateway]
     TenderAssigneeOverridden: []
     DepartmentMembershipGranted: []
     DepartmentMembershipLevelChanged: []

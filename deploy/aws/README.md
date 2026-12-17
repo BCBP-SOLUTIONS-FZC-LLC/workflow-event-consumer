@@ -141,6 +141,23 @@ Delete the SNS subscription first, which stops delivery, then redeploy the previ
 - **Account ids:** the ARNs and policy use placeholders. Whether Notification's topic is in the same AWS account as ours is not known.
 - **CLI quoting:** the filter and raw-delivery shape matches `init-floci.sh`, but the exact CLI quoting above has not been run against a real AWS account.
 
+## Provisioning `tender-gateway-q`
+
+The steps are those of `notification-workflow-q` above with the values below. Create the queue, its dead-letter queue and the subscription before the consumer is deployed with this topology, because it does not start on a queue that is not there. Deploy the consumer and the Stream Gateway together.
+
+| Item | Value |
+|---|---|
+| Source queue | `tender-gateway-q` |
+| Dead-letter queue | `tender-gateway-q-dlq` |
+| Topic | `arn:aws:sns:<region>:<tender-account-id>:tender-events`, the Tender Service's topic |
+| Subscription filter | `EventType` in `TenderDocumentIndexed`, `TenderDocumentQuarantined`, `TenderKeyInformationExtracted`, `TenderKeyInformationReExtracted`, `TenderSectionSubmitted`, `TenderSectionReviewed`, `TenderSectionReturned`, `TenderSectionSourceRemoved`, `TenderSubmissionIssued`, `TenderSubmissionResponseReceived` |
+| Raw message delivery | on |
+| Redrive count, visibility timeout, retention | 5; 30 s; source 4 days, DLQ 14 days (suggested) |
+| Queue policy | `sqs:SendMessage` for `sns.amazonaws.com`, limited by `aws:SourceArn` to the topic above |
+| Consumer IAM | `policy.json` lists both queues |
+
+To verify, publish a `TenderDocumentIndexed` that names a test user in `recipients`. A browser connected as that user receives the SSE event `tender.TenderDocumentIndexed`, and the dead-letter queue stays empty.
+
 ## Rollback
 
 Removing the IRSA annotation (or the role's policy attachment) immediately

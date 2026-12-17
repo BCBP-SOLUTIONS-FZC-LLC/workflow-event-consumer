@@ -46,6 +46,10 @@ var Topologies = []struct {
 	}},
 	{Topic: "iam-user-events", Queue: "user-wf-q", DLQ: "user-wf-q-dlq", Events: []string{"UserAvailabilityChanged", "UserDeleted"}},
 	{Topic: "notification-events", Queue: "notification-workflow-q", DLQ: "notification-workflow-q-dlq", Events: []string{"NotificationCreated", "NotificationRead"}},
+	{Topic: "tender-events", Queue: "tender-gateway-q", DLQ: "tender-gateway-q-dlq", Events: []string{
+		"TenderDocumentIndexed", "TenderDocumentQuarantined", "TenderKeyInformationExtracted", "TenderKeyInformationReExtracted", "TenderSectionSubmitted",
+		"TenderSectionReviewed", "TenderSectionReturned", "TenderSectionSourceRemoved", "TenderSubmissionIssued", "TenderSubmissionResponseReceived",
+	}},
 }
 
 const FlociImage = "floci/floci:2.6.0-compat"

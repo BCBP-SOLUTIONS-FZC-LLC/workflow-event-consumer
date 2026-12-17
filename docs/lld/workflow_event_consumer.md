@@ -9,8 +9,8 @@
 | Document Type | Low-Level Design (LLD) |
 | Service | Workflow Events Consumer (`workflow-events-consumer`, repository `workflow-event-consumer`) |
 | Subsystem | Workflow Engine — inbound event delivery |
-| Version | 1.19 |
-| Date | 2026-12-05 |
+| Version | 1.20 |
+| Date | 2026-12-17 |
 | Status | Approved |
 | Audience | Workflow Engine team, IAM, platform/infra |
 | Owner database | None (stateless) |
@@ -39,6 +39,7 @@
 | 1.17 | 2026-11-25 | **The requests forwarded to the Stream Gateway are held to its contract** (§9; Appendix B item 9). The Stream Gateway publishes an OpenAPI document for its events endpoint, so the contract tests hold the requests forwarded to all three targets, and the statuses each declares, to its document. Appendix B item 9 is resolved, and the earlier closed item numbered 9 is item 10. |
 | 1.18 | 2026-12-02 | **The platform standard** (§7, §9). The consumer moves to `platform-gincommon` v2.8.0 and `platform-events` v2.4.0. The three targets answer every error with the platform's shared RFC 9457 problem; the consumer reads only the status, so delivery, retries and dead-lettering are unchanged, and the copies of the three targets' specs are refreshed. A contract pin whose commit is not a commit id fails the check instead of dropping its route filter. The metric linter also fails on a deprecated name. Source scans keep the service off any database and keep each SQS consumer and the dead-letter publisher in one place. The local stack and the integration tests move from LocalStack to the Floci emulator. |
 | 1.19 | 2026-12-05 | **Notification's queue is documented and its provisioning is an open item** (§2, §3.1, §3.2, Appendix B item 11; Notification hand-off C-WF-2). `notification-workflow-q` on `notification-events` carries `NotificationCreated` and `NotificationRead` to the Stream Gateway. Notification confirmed the envelope `source` is `notification-svc` and that both events always carry one lower-case UUID `user_id`, and takes the topic and its access policy; the queue, its dead-letter queue, the filtered subscription and the queue policy are Workflow's. |
+| 1.20 | 2026-12-17 | **The Tender Service's browser events are relayed** (§1, §2, §3.1, §3.2, Appendix B items 6 and 12). `tender-gateway-q` on `tender-events` carries ten event types to the Stream Gateway, which pushes each to the readers it names. Provisioning the queue and its subscription is an open item. |
 
 ---
 
@@ -64,7 +65,7 @@ The Workflow Events Consumer receives SQS messages from the queues the Workflow 
 
 The consumer has no database and no inbox. Each target deduplicates redelivered events itself. It publishes no events and keeps no outbox.
 
-The inventory covers the events IAM publishes that a Workflow service acts on and the Execution Service's lifecycle events that the Stream Gateway and the Execution Service consume. The Tender Service joins this consumer in a later revision: Tender's own events add queues, targets and routes to the topology file without a change to the consumer.
+The inventory covers the events IAM publishes that a Workflow service acts on, the Execution Service's lifecycle events that the Stream Gateway and the Execution Service consume, and the events of Notification and of the Tender Service that the Stream Gateway pushes to a browser. The Tender Service reads its own inbound queues; this consumer forwards nothing to it.
 
 ---
 
@@ -75,9 +76,11 @@ flowchart LR
     IAM["IAM topics<br/>membership, user, delegation"] --> Q1[("membership-workflow-q<br/>user-wf-q<br/>delegation-workflow-q")]
     EX["Execution Service<br/>wf-workflow-events"] --> Q2[("wf-workflow-dash-q")]
     NO["Notification<br/>notification-events"] --> Q3[("notification-workflow-q")]
+    TE["Tender Service<br/>tender-events"] --> Q4[("tender-gateway-q")]
     Q1 --> C["Workflow Events Consumer"]
     Q2 --> C
     Q3 --> C
+    Q4 --> C
     C -->|HTTP| DEF["Definition Service"]
     C -->|HTTP| EXE["Execution Service"]
     C -->|HTTP| SG["Stream Gateway"]
@@ -101,6 +104,7 @@ Logs, metrics and traces go through `platform-gincommon`. Every queue receive, d
 | `delegation-workflow-q` | `iam.delegation.events` | Workflow | `DelegationStarted`, `DelegationEnded` (IAM Delegation LLD rev 2.23: the subscription filter, with raw message delivery) |
 | `wf-workflow-dash-q` | `wf-workflow-events` | Workflow | The sixteen types of §3.2 that the Stream Gateway renders (Stream Gateway LLD §3.2) |
 | `notification-workflow-q` | `notification-events` | Workflow | `NotificationCreated`, `NotificationRead` (Notification HLD §6.2). `NotificationDeliveryFailed` is not delivered. |
+| `tender-gateway-q` | `tender-events` | Workflow | `TenderDocumentIndexed`, `TenderDocumentQuarantined`, `TenderKeyInformationExtracted`, `TenderKeyInformationReExtracted`, `TenderSectionSubmitted`, `TenderSectionReviewed`, `TenderSectionReturned`, `TenderSectionSourceRemoved`, `TenderSubmissionIssued`, `TenderSubmissionResponseReceived` (Tender Service AsyncAPI, the messages whose `x-queues` name this queue) |
 
 Every queue has a dead-letter queue named `<queue>-dlq` and a redrive count of 5. The local stack and the integration tests subscribe each queue with the same filter on the `EventType` message attribute, so locally an event outside a queue's filter does not arrive either.
 
@@ -121,6 +125,16 @@ An event type absent from the topology's routes is sent to every target that acc
 | `UserAvailabilityChanged` | `iam-user-events` | `user-wf-q` | execution | An out-of-office change. Execution pauses or resumes the user's instances. |
 | `NotificationCreated` | `notification-events` | `notification-workflow-q` | workflow-stream-gateway | A notification created for one user. The Stream Gateway pushes it to that user's connections for the unread badge and toast. |
 | `NotificationRead` | `notification-events` | `notification-workflow-q` | workflow-stream-gateway | A user marked notifications read. The Stream Gateway pushes it so the badge stays in step across the user's tabs and devices. |
+| `TenderDocumentIndexed` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A document version became searchable. The Stream Gateway pushes it to the readers it names. |
+| `TenderDocumentQuarantined` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | Ingestion quarantined a document version. The Stream Gateway pushes it to the readers it names. |
+| `TenderKeyInformationExtracted` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | The Tender's first Key Tender Information version was recorded. The Stream Gateway pushes it to the readers it names. |
+| `TenderKeyInformationReExtracted` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A later Key Tender Information version was recorded. The Stream Gateway pushes it to the readers it names. |
+| `TenderSectionSubmitted` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A Section version was submitted for review. The Stream Gateway pushes it to the readers it names. |
+| `TenderSectionReviewed` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A review tier passed a Section version. The Stream Gateway pushes it to the readers it names. |
+| `TenderSectionReturned` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A review tier sent a Section back. The Stream Gateway pushes it to the readers it names. |
+| `TenderSectionSourceRemoved` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A document version that a Section cites was removed. The Stream Gateway pushes it to the readers it names. |
+| `TenderSubmissionIssued` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | A Submission was recorded as sent. The Stream Gateway pushes it to the readers it names. |
+| `TenderSubmissionResponseReceived` | `tender-events` | `tender-gateway-q` | workflow-stream-gateway | The answer to a Submission was recorded. The Stream Gateway pushes it to the readers it names. |
 | `DelegationStarted` | `iam.delegation.events` | `delegation-workflow-q` | execution | A delegation start. Execution reroutes the delegator's active assignments to the delegate. |
 | `DelegationEnded` | `iam.delegation.events` | `delegation-workflow-q` | execution | A delegation end. Execution restores the assignments tagged with the delegation. |
 | `WorkflowTaskCreated` | `wf-workflow-events` | `wf-workflow-dash-q` | workflow-stream-gateway, execution | An Execution Service lifecycle event rendered by the Stream Gateway. Execution dispatches connector tasks from it. |
@@ -252,9 +266,10 @@ Unit tests cover routing, failure classification, the handler's dead-letter deci
 | 3 | The dead-letter queue name `wf-workflow-dash-q-dlq` follows the `<queue>-dlq` convention and is unconfirmed. The dashboard queue's filter policy is infrastructure provisioning (Stream Gateway LLD Appendix B). | Workflow infrastructure |
 | 4 | ~~The Workflow HLD §9.1 and the Execution Service LLD §6.2 state that no subscription filter policy exists, and the Execution Service AsyncAPI lists `MembershipRevoked` under the user topic.~~ RESOLVED (rev 1.1 — the HLD §9.1, the Execution LLD rev 1.76 and the Execution AsyncAPI follow IAM's per-queue filters, the delegation topic and the membership topic). | Workflow documents |
 | 5 | Pod autoscaling is CPU and memory based and off by default; scaling on queue depth is an infrastructure option. No admission policy enforces the Cosign signature and the chart deploys by tag. | Workflow infrastructure |
-| 6 | The Tender Service joins the consumer in a later revision, with the Tender and notification topics named in the Stream Gateway LLD §1. | Tender |
+| ~~6~~ | ~~The Tender Service joins the consumer in a later revision, with the Tender and notification topics named in the Stream Gateway LLD §1.~~ RESOLVED (rev 1.20): `tender-gateway-q` carries the Tender Service's ten browser events to the Stream Gateway. | Tender |
 | ~~7~~ | ~~The `platform-events` maintainers are asked to confirm the handler-side dead-letter pattern and its metric and permission semantics.~~ RESOLVED (rev 1.7): `SendToDLQ` from the handler with the handler's context, then nil, is the supported route; a dead-letter counts once in the dead-letter series by reason; the threshold must stay below the redrive count only for the library's own forwarding; the publisher needs no queue permission. The consumer runs platform-events v2.2.1, which keeps a message whose dead-letter send failed. | platform-events |
 | 8 | GitHub Actions are pinned by tag in every Workflow service; pinning by commit SHA is one change across the services. | Workflow engineering |
 | ~~9~~ | ~~The Stream Gateway publishes no internal OpenAPI document for its events endpoint, so the requests forwarded to it are not held to a contract as those to the Definition Service and the Execution Service are.~~ RESOLVED (rev 1.17): the contract tests of §9 hold the requests forwarded to the Stream Gateway and its declared statuses to its OpenAPI document. | Stream Gateway |
 | ~~10~~ | ~~The category paths of §3.3 are tested against the Execution Service's router in its own repository; this repository has no cross-repository contract test.~~ Closed 2026-10-13: the contract tests of §9 hold the forwarded paths and the declared statuses to both services' specs. | Workflow engineering |
 | 11 | `notification-workflow-q` and its dead-letter queue `notification-workflow-q-dlq` (redrive count 5) are to be provisioned, with the subscription to `notification-events`: raw message delivery, filtered on `EventType` to `NotificationCreated` and `NotificationRead`. The queue policy allows `sqs:SendMessage` only from the topic, with an `aws:SourceArn` `ArnEquals` condition on the `notification-events` ARN, as IAM's AsyncAPI requires of its subscribers. Notification creates the topic and adds this subscription to its topic access policy; it shares the topic ARN in staging during its build weeks 1 and 2, and needs this queue's ARN, or the IAM principal that creates the subscription, in return. The consumer does not start on the queue until it exists. | Workflow infrastructure; Notification |
+| 12 | `tender-gateway-q` and its dead-letter queue `tender-gateway-q-dlq` (redrive count 5) are to be provisioned, with the subscription to the Tender Service's `tender-events` topic: raw message delivery, filtered on `EventType` to the ten types of §3.1, and a queue policy that allows `sqs:SendMessage` only from that topic. | Workflow infrastructure |
