@@ -8,6 +8,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **`platform-gincommon/v2` v2.10.2 → v2.12.0.** The registry adds entries for the browser SDK and approves the encryption library's three metrics; no metric of this service changes. `docs/observability/metric-registry.md` names the new registry version.
+
 ### Added
 
 - **A queue on the Tender Service's topic** (LLD rev 1.20). `tender-gateway-q` on `tender-events`, filtered to the ten event types a browser shows, routes them to the Stream Gateway, which pushes each to the readers it names. The queue, its dead-letter queue and the IAM policy are in the example topology, the chart, `deploy/aws` and the local stack. Provision the queue and its subscription before deploying the new topology, or the consumer cannot start on the queue.
