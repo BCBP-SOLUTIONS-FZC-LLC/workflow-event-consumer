@@ -9,8 +9,8 @@
 | Document Type | Low-Level Design (LLD) |
 | Service | Workflow Events Consumer (`workflow-events-consumer`, repository `workflow-event-consumer`) |
 | Subsystem | Workflow Engine — inbound event delivery |
-| Version | 1.20 |
-| Date | 2026-12-17 |
+| Version | 1.21 |
+| Date | 2026-12-23 |
 | Status | Approved |
 | Audience | Workflow Engine team, IAM, platform/infra |
 | Owner database | None (stateless) |
@@ -40,6 +40,7 @@
 | 1.18 | 2026-12-02 | **The platform standard** (§7, §9). The consumer moves to `platform-gincommon` v2.8.0 and `platform-events` v2.4.0. The three targets answer every error with the platform's shared RFC 9457 problem; the consumer reads only the status, so delivery, retries and dead-lettering are unchanged, and the copies of the three targets' specs are refreshed. A contract pin whose commit is not a commit id fails the check instead of dropping its route filter. The metric linter also fails on a deprecated name. Source scans keep the service off any database and keep each SQS consumer and the dead-letter publisher in one place. The local stack and the integration tests move from LocalStack to the Floci emulator. |
 | 1.19 | 2026-12-05 | **Notification's queue is documented and its provisioning is an open item** (§2, §3.1, §3.2, Appendix B item 11; Notification hand-off C-WF-2). `notification-workflow-q` on `notification-events` carries `NotificationCreated` and `NotificationRead` to the Stream Gateway. Notification confirmed the envelope `source` is `notification-svc` and that both events always carry one lower-case UUID `user_id`, and takes the topic and its access policy; the queue, its dead-letter queue, the filtered subscription and the queue policy are Workflow's. |
 | 1.20 | 2026-12-17 | **The Tender Service's browser events are relayed** (§1, §2, §3.1, §3.2, Appendix B items 6 and 12). `tender-gateway-q` on `tender-events` carries ten event types to the Stream Gateway, which pushes each to the readers it names. Provisioning the queue and its subscription is an open item. |
+| 1.21 | 2026-12-23 | **The current platform libraries.** The consumer runs `platform-gincommon` v2.13.0 and `platform-events` v2.7.0. Forwarding, retries, dead-lettering, metrics and configuration are unchanged. |
 
 ---
 

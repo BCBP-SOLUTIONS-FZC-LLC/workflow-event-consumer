@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **`platform-gincommon/v2` v2.12.0 → v2.13.0 and `platform-events/v2` v2.5.0 → v2.7.0.** No forward, retry or dead-letter rule changes, and no metric of this service changes. platform-events v2.6.0 aligns the help text of the shared `platform_dependency_request_seconds` with platform-gincommon's other libraries; tests now hold that start-up refuses no metric registration and that the receive watcher reads the series the SQS consumer records. `docs/observability/metric-registry.md` names the new registry version.
 - **`platform-gincommon/v2` v2.10.2 → v2.12.0.** The registry adds entries for the browser SDK and approves the encryption library's three metrics; no metric of this service changes. `docs/observability/metric-registry.md` names the new registry version.
 
 ### Added

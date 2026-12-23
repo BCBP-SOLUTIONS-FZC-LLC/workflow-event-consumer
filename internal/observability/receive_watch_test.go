@@ -1,13 +1,21 @@
 package observability_test
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	awssqs "github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/prometheus/client_golang/prometheus"
 	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-events/v2/pkg/events"
+	"github.com/BCBP-SOLUTIONS-FZC-LLC/platform-gincommon/v2/pkg/gincommon"
 
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer/internal/observability"
 	"github.com/BCBP-SOLUTIONS-FZC-LLC/workflow-events-consumer/test/obstest"
@@ -57,6 +65,69 @@ func TestReceiveWatch_UnhealthyUntilTheFirstReceiveSucceeds(t *testing.T) {
 
 	g.Successes = 1
 	assert.True(t, w.Healthy())
+}
+
+type oneEmptyReceive struct {
+	calls      atomic.Int32
+	secondCall chan struct{}
+}
+
+func (c *oneEmptyReceive) ReceiveMessage(ctx context.Context, _ *awssqs.ReceiveMessageInput, _ ...func(*awssqs.Options)) (*awssqs.ReceiveMessageOutput, error) {
+	switch c.calls.Add(1) {
+	case 1:
+		return &awssqs.ReceiveMessageOutput{}, nil
+	case 2:
+		close(c.secondCall)
+	}
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func (*oneEmptyReceive) DeleteMessage(context.Context, *awssqs.DeleteMessageInput, ...func(*awssqs.Options)) (*awssqs.DeleteMessageOutput, error) {
+	return &awssqs.DeleteMessageOutput{}, nil
+}
+
+func (*oneEmptyReceive) ChangeMessageVisibility(context.Context, *awssqs.ChangeMessageVisibilityInput, ...func(*awssqs.Options)) (*awssqs.ChangeMessageVisibilityOutput, error) {
+	return &awssqs.ChangeMessageVisibilityOutput{}, nil
+}
+
+func TestReceiveWatch_ReadsTheSeriesTheSqsConsumerRecords(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "none")
+	obstest.Init(t)
+	now := time.Unix(1000, 0)
+	w := observability.NewReceiveWatch(gincommon.MetricsGatherer(), time.Minute, func() time.Time { return now })
+	now = now.Add(2 * time.Minute)
+	require.False(t, w.Healthy())
+
+	client := &oneEmptyReceive{secondCall: make(chan struct{})}
+	c, err := events.NewSQSConsumerWithClient(
+		events.SQSConfig{QueueURL: "http://127.0.0.1:1/000000000000/receive-watch-q", Region: "eu-central-1"},
+		client,
+		func(context.Context, events.Envelope[json.RawMessage]) error { return nil },
+	)
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = c.Start(ctx)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Error("consumer did not stop")
+		}
+	})
+
+	select {
+	case <-client.secondCall:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the consumer never polled a second time")
+	}
+
+	assert.True(t, w.Healthy(), "the watcher must find the successful receive under the library's name and labels")
 }
 
 type switchableGatherer struct {
